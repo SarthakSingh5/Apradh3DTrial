@@ -13,6 +13,9 @@ public class Weapon : NpcComponent
     [SerializeField]
     Transform muzzle;
 
+    [SerializeField]
+    private ParticleSystem muzzleFlashParticles;
+
     // Each AK-47 in the scene has its own private memory now.
     public FireModeState state = new FireModeState();
 
@@ -115,6 +118,11 @@ public class Weapon : NpcComponent
             fireMode.OnFired(state);
             PlayWeaponSound(shooter.shotSound);
 
+            if (muzzleFlashParticles != null)
+            {
+                muzzleFlashParticles.Play();
+            }
+
             if (npc.controller is PlayerController playerController)
             {
                 // Pass values based on weapon stats. 
@@ -145,7 +153,7 @@ public class Weapon : NpcComponent
         state.isReloading = false;
         npc.SetReload(false);
 
-        Debug.Log("Reload logic finished via Animation Event!");
+        // Debug.Log("Reload logic finished via Animation Event!");
     }
 
     private void PlayWeaponSound(AudioClip clip)

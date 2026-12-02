@@ -84,6 +84,11 @@ public class NpcAnimator : NpcComponent
         //     targetPosture = 0.0f; 
         // }
 
+        if (!npc.Aiming)
+        {
+            targetPosture=1f;
+        }
+
         // 5. Asymmetric Lerp (Fast drop, smooth rise)
         float postureLerpSpeed = (targetPosture < currentPosture) ? 15f : 4f;
 
@@ -117,5 +122,11 @@ public class NpcAnimator : NpcComponent
         }
 
         npc.anim.SetBool("Aim", npc.Aiming);
+
+        // NULL CHECK FIX: Only set the integer if the modular weapon is fully loaded
+        if (npc.weapon != null && npc.weapon.shooter != null)
+        {
+            npc.anim.SetInteger("WeaponType", npc.weapon.shooter.weaponType); 
+        }
     }
 }

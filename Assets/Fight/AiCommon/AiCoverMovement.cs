@@ -683,7 +683,7 @@ public class AiCoverMovement : MonoBehaviour
             }
             else
             {
-                Debug.Log("Both peek positions blocked.");
+                // Debug.Log("Both peek positions blocked.");
                 blacklistedCovers[currentCover] = TargetPosition;
                 failedToFindCover = true;
                 
@@ -704,7 +704,7 @@ public class AiCoverMovement : MonoBehaviour
 
                 if(!dog.targeting.TargetInSight)
                 {
-                    Debug.Log("Peek failed");
+                    // Debug.Log("Peek failed");
                     failedToFindCover = true;
                 }
 

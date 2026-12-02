@@ -12,12 +12,13 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 2899fde5eb59104419aa73e4cee1258b, type: 3}
   m_Name: AkProjectile
   m_EditorClassIdentifier: 
+  weaponType: 1
   MaxRange: 30
   HitImpulse: 200
   Damage: 10
   DamageRandom: 5
   muzzle: {fileID: 6945981380198580026, guid: 0f3ec2894caf26a4c8be4f98240c5994, type: 3}
-  MuzzleFlashFX: {fileID: 4081528667798721779, guid: 34557e2ed53cf3c42adceb479081089b, type: 3}
+  MuzzleFlashFX: {fileID: 198023787511421944, guid: f8a36727eb20b45369ba752e0a52dab6, type: 3}
   bullet: {fileID: 8521785065109197422, guid: 89fd50d691cbc4045aa02080e5adef3a, type: 3}
   bulletVelocity: 500
   bulletsPerShot: 1

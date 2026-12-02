@@ -9,7 +9,7 @@ public class AiCoverState : AiState
 
     public void Enter(Dog dog)
     {
-        Debug.Log("Entering Cover State");
+        // Debug.Log("Entering Cover State");
         dog.coverMovement.StartHiding(dog);
     }
 
@@ -48,7 +48,7 @@ public class AiCoverState : AiState
 
     public void Exit(Dog dog)
     {
-        Debug.Log("Exiting Cover State");
+        // Debug.Log("Exiting Cover State");
         dog.coverMovement.StopHiding(dog);
     }
 }

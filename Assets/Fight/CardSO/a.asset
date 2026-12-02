@@ -1,0 +1,26 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8b9366986302aa948bfe1cf89ad1d0ef, type: 3}
+  m_Name: a
+  m_EditorClassIdentifier: 
+  gangsterName: a
+  bodyMesh: {fileID: 1378183096213919436, guid: 868acf80b8d96534fab7565691b9a934, type: 3}
+  hairPrefab: {fileID: 919132149155446097, guid: 1ca57a2c8a7f02e4da84c7938faaa02f, type: 3}
+  hairMaterial: {fileID: 2100000, guid: 5bdc27fe1a91e9c489630a5458c1d265, type: 2}
+  upperClothingPrefab: {fileID: 919132149155446097, guid: b0f65c7140d7d2946a30e7e5b49a6e2a, type: 3}
+  lowerClothingPrefab: {fileID: 919132149155446097, guid: 046fd72912ee3ab418dd44b578d0d0bd, type: 3}
+  baseSkinTex: {fileID: 2800000, guid: 63112f63b576f6c4f9be3049cfd77004, type: 3}
+  beardTex: {fileID: 2800000, guid: 1dfde563fc4c85b4ab51f78d2b3d8395, type: 3}
+  eyebrowTex: {fileID: 2800000, guid: 60cac95c7be38094fbcd76c032cf5008, type: 3}
+  mustacheTex: {fileID: 2800000, guid: cf3715813693f6e4c892891763622043, type: 3}
+  hairCapTex: {fileID: 2800000, guid: 611ddf9236096aa439c127811c74a645, type: 3}
+  weaponPrefab: {fileID: 583213707248769502, guid: d549258663947f44da29774a719b8963, type: 3}

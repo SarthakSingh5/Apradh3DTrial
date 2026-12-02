@@ -1,8 +1,11 @@
 using UnityEngine;
 
-
 public class Shooter : ScriptableObject
 {
+    [Header("Animation Setup")]
+    [Tooltip("1 = Rifle, 2 = Pistol")]
+    public int weaponType = 1;
+
     [Header("Firing")]
     [SerializeField]
     protected float MaxRange = 30f;
@@ -25,9 +28,6 @@ public class Shooter : ScriptableObject
     [Header("Components")]
     [SerializeField]
     public Transform muzzle;
-
-    [SerializeField]
-    protected ParticleSystem MuzzleFlashFX;
 
     [SerializeField]
     protected GameObject bullet;
@@ -79,20 +79,5 @@ public class Shooter : ScriptableObject
     {
         
 
-    }
-
-    void PlayMuzzleFlashFX()
-    {
-        if (MuzzleFlashFX == null)
-        {
-            return;
-        }
-
-        if (MuzzleFlashFX.isPlaying)
-        {
-            MuzzleFlashFX.Stop();
-        }
-
-        MuzzleFlashFX.Play();
     }
 }

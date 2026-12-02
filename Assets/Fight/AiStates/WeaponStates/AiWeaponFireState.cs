@@ -9,7 +9,7 @@ public class AiWeaponFireState : AiWeaponState
 
     public void Enter(Dog dog)
     {
-        Debug.Log("Fire");
+        // Debug.Log("Fire");
         dog.fireDirector.StartDirector(dog);
     }
 
@@ -23,7 +23,7 @@ public class AiWeaponFireState : AiWeaponState
 
     public void Exit(Dog dog)
     {
-        Debug.Log("Exit Fire");
+        // Debug.Log("Exit Fire");
         dog.fireDirector.StopDirector();
 
     }

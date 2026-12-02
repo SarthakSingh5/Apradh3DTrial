@@ -1,0 +1,41 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2899fde5eb59104419aa73e4cee1258b, type: 3}
+  m_Name: PistolProjectile
+  m_EditorClassIdentifier: 
+  weaponType: 2
+  MaxRange: 30
+  HitImpulse: 200
+  Damage: 10
+  DamageRandom: 5
+  muzzle: {fileID: 0}
+  MuzzleFlashFX: {fileID: 0}
+  bullet: {fileID: 8521785065109197422, guid: 89fd50d691cbc4045aa02080e5adef3a, type: 3}
+  bulletVelocity: 100
+  bulletsPerShot: 1
+  HitMask:
+    serializedVersion: 2
+    m_Bits: 131059
+  tracerPrefab: {fileID: 0}
+  tracerSpeed: 100
+  tracerLifetime: 0.1
+  shotSound: {fileID: 8300000, guid: b26f832f680d3df48b7c432f7c845a71, type: 3}
+  magOutSound: {fileID: 8300000, guid: a36e0eed39039a445a9b56fc71c580f8, type: 3}
+  magInSound: {fileID: 8300000, guid: bb3b7de9239099f4096ccd89433ea7a6, type: 3}
+  releaseSlideSound: {fileID: 8300000, guid: a3093a2b113a4ab44b78e688f6eab9fa, type: 3}
+  volume: 1
+  pitchRandomness: 0.05
+  spreadMultiplier: 2
+  bloomPerShot: 0.5
+  bloomRecoveryRate: 8
+  reloadDuration: 2
+  magSize: 8
