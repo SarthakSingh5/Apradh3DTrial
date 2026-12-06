@@ -112,6 +112,16 @@ COMPLETED FEATURES
   * Updated CampaignFactionRoster.cs & CampaignBaseRecruitmentController.cs (faction-agnostic recruitment, hiring, and base-splitting helpers).
   * Updated CampaignAIController.cs (AI treasury unit/general recruitment, surplus field army spawning, power-odds target filtering, neutral garrison combat, and outmatched squad regrouping/merging).
 
+  * Updated CampaignBaseRaidPanelUI.cs with Total War–style split Balance of Power slider bar + faction colors.
+
+[Feature 14] 8-State Regional Map & 13-Clan Continuous Random District Generator (Mirzapur Theme)
+- Scripts:
+  * Scripts/Map/CampaignStateZone.cs — State/Province container (India & Pakistan placeholder regions, State Name, District list).
+  * Updated CampaignFactionData.cs (factionGroup identity), CampaignBaseNode.cs (StateZone + DistrictName), and CampaignBasePanelUI.cs (shows State & Country in BasePanel header).
+- Editor Tools:
+  * Editor/CampaignMirzapurMapTextureBuilder.cs — Generates a warm ochre/terracotta parchment texture (Textures/T_CampaignRegionalMap.png) with domain-warped squiggly Voronoi district borders, state borders, international border, rivers, and charred vignette edges.
+  * Editor/CampaignRegionalMapGenerator.cs ("Apradh > Campaign > Regional Map Generator") — Window with Seed, Randomize, Player Default Clan dropdown (defaults to Ror), and Dense toggle; builds playable Scenes/CampaignRegionalMap.unity with 13 Clan assets (100% continuous clan territories), randomized spaced districts, flat map labels, starting squads, and full 20-card UI.
+
 PLANNED NEXT FEATURES (DISCUSSED, NOT YET BUILT)
 -----------------------------------------------
 - Future: Regional Base Fronts & Rackets, Heat/Fear/Honor & Syndicate Council Politics, Battle Scene Bridge, Mobile Touch Optimization.

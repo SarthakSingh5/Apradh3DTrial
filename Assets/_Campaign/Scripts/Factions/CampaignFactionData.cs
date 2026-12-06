@@ -11,6 +11,7 @@ namespace Apradh.Campaign
         [Header("Identity")]
         [SerializeField] private string factionId = "faction";
         [SerializeField] private string factionName = "New Gang";
+        [SerializeField] private string factionGroup = "";
         [SerializeField] private bool isPlayerControlled;
 
         [Header("Visuals")]
@@ -18,6 +19,7 @@ namespace Apradh.Campaign
 
         public string FactionId => factionId;
         public string FactionName => factionName;
+        public string FactionGroup => string.IsNullOrEmpty(factionGroup) ? factionName : factionGroup;
         public bool IsPlayerControlled => isPlayerControlled;
         public Color FactionColor => factionColor;
     }

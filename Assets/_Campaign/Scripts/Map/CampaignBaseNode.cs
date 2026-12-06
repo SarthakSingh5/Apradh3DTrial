@@ -10,6 +10,8 @@ namespace Apradh.Campaign
     public class CampaignBaseNode : MonoBehaviour
     {
         [SerializeField] private string baseName = "Base";
+        [SerializeField] private string districtName = "";
+        [SerializeField] private CampaignStateZone stateZone;
         [SerializeField] private CampaignFactionData ownerFaction;
         [SerializeField] private Vector2 overrideFootprintSize = Vector2.zero;
 
@@ -24,6 +26,8 @@ namespace Apradh.Campaign
         }
 
         public string BaseName => baseName;
+        public string DistrictName => string.IsNullOrEmpty(districtName) ? baseName : districtName;
+        public CampaignStateZone StateZone => stateZone;
         public CampaignFactionData OwnerFaction => ownerFaction;
         public bool IsPlayerOwned => ownerFaction != null && ownerFaction.IsPlayerControlled;
         public CampaignUnitRoster Garrison => garrison;
@@ -60,6 +64,12 @@ namespace Apradh.Campaign
             ownerFaction = newOwner;
             RefreshOwnershipVisual();
             OnOwnerChanged?.Invoke(ownerFaction);
+        }
+
+        public void SetRegionMetadata(CampaignStateZone zone, string district)
+        {
+            stateZone = zone;
+            districtName = district;
         }
 
         public void NotifyGarrisonChanged()

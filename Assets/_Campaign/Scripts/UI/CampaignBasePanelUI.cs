@@ -231,7 +231,12 @@ namespace Apradh.Campaign
             CampaignFactionData owner = _currentBase.OwnerFaction;
             if (factionOwnerText != null)
             {
-                factionOwnerText.text = owner != null ? $"Owner: {owner.FactionName}" : "Owner: Unclaimed";
+                string ownerLabel = owner != null ? $"Owner: {owner.FactionName}" : "Owner: Unclaimed";
+                if (_currentBase.StateZone != null)
+                {
+                    ownerLabel = $"{ownerLabel}  |  {_currentBase.StateZone.StateName} ({_currentBase.StateZone.Country})";
+                }
+                factionOwnerText.text = ownerLabel;
             }
 
             if (factionBadgeImage != null)

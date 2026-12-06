@@ -369,7 +369,7 @@ namespace Apradh.Campaign.Editor
             }
         }
 
-        private static void RebuildBasePanel(
+        internal static void RebuildBasePanel(
             CampaignFactionRoster roster,
             CampaignBaseRecruitmentController recruitController)
         {
@@ -613,7 +613,7 @@ namespace Apradh.Campaign.Editor
             panelGo.SetActive(false);
         }
 
-        private static void RebuildSquadPanel()
+        internal static void RebuildSquadPanel()
         {
             GameObject canvasGo = GameObject.Find("CampaignUICanvas");
             if (canvasGo == null) return;
@@ -717,7 +717,7 @@ namespace Apradh.Campaign.Editor
             panelGo.SetActive(false);
         }
 
-        private static void WireSelectorAndTurnManager(
+        internal static void WireSelectorAndTurnManager(
             CampaignFactionRoster factionRoster,
             CampaignBaseRecruitmentController recruitController,
             CampaignBaseRaidController raidController)
@@ -863,14 +863,14 @@ namespace Apradh.Campaign.Editor
             return cardUI;
         }
 
-        private static GameObject CreateUIObject(string name, Transform parent)
+        internal static GameObject CreateUIObject(string name, Transform parent)
         {
             GameObject go = new GameObject(name, typeof(RectTransform));
             go.transform.SetParent(parent, false);
             return go;
         }
 
-        private static TMP_Text CreateTMPText(
+        internal static TMP_Text CreateTMPText(
             string name,
             Transform parent,
             string text,
@@ -890,7 +890,7 @@ namespace Apradh.Campaign.Editor
             return tmp;
         }
 
-        private static Button CreateUIButton(
+        internal static Button CreateUIButton(
             string name,
             Transform parent,
             string label,
@@ -919,7 +919,7 @@ namespace Apradh.Campaign.Editor
             return button;
         }
 
-        private static void EnsureFolder(string folderPath)
+        internal static void EnsureFolder(string folderPath)
         {
             if (AssetDatabase.IsValidFolder(folderPath)) return;
             int slashIndex = folderPath.LastIndexOf('/');
