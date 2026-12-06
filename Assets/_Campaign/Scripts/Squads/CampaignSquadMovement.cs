@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -27,6 +28,10 @@ namespace Apradh.Campaign
         private CampaignBaseNode[] _cachedBases;
 
         public bool IsMoving => _waypoints.Count > 0;
+
+        public event Action OnMoveStarted;
+        public event Action OnArrivedAtDestination;
+        public event Action OnMovementCancelled;
 
         private void Awake()
         {
@@ -62,7 +67,12 @@ namespace Apradh.Campaign
             float budget = squad != null ? squad.RemainingMovementRange : float.MaxValue;
             if (budget <= 0.001f)
             {
-                StopMovement();
+                _waypoints.Clear();
+                if (pathLineRenderer != null)
+                {
+                    pathLineRenderer.enabled = false;
+                }
+                OnArrivedAtDestination?.Invoke();
                 return;
             }
 
@@ -96,6 +106,11 @@ namespace Apradh.Campaign
 
             transform.position = new Vector3(currentPos.x, 0f, currentPos.z);
             UpdatePathLineVisual();
+
+            if (_waypoints.Count == 0)
+            {
+                OnArrivedAtDestination?.Invoke();
+            }
         }
 
         /// <summary>
@@ -123,10 +138,91 @@ namespace Apradh.Campaign
 
             List<Vector3> path = BuildDetourPath(start, dest);
             TrimPathToRange(start, path, squad.RemainingMovementRange);
+            if (path.Count > 0)
+            {
+                path[path.Count - 1] = SanitizePoint(path[path.Count - 1]);
+            }
 
             _waypoints.Clear();
             _waypoints.AddRange(path);
             UpdatePathLineVisual();
+            OnMoveStarted?.Invoke();
+        }
+
+        public Vector3 GetBaseApproachPoint(CampaignBaseNode targetBase)
+        {
+            if (targetBase == null)
+            {
+                return squad != null ? squad.GroundPosition : transform.position;
+            }
+
+            Vector3 rawPoint = ComputeApproachPoint(targetBase.GroundPosition, GetBaseApproachRadius(targetBase));
+            return mapBounds != null ? mapBounds.ClampPosition(rawPoint) : rawPoint;
+        }
+
+        public bool IsWithinAttackRange(CampaignBaseNode targetBase, float tolerance = 1.25f)
+        {
+            if (targetBase == null)
+            {
+                return false;
+            }
+
+            Vector3 squadPos = squad != null ? squad.GroundPosition : new Vector3(transform.position.x, 0f, transform.position.z);
+            float dist = Vector3.Distance(squadPos, targetBase.GroundPosition);
+            return dist <= GetBaseApproachRadius(targetBase) + tolerance;
+        }
+
+        private float GetBaseApproachRadius(CampaignBaseNode targetBase)
+        {
+            Vector2 footprint = targetBase.FootprintSize;
+            float radiusOffset = (squad != null ? squad.SquadRadius : 1.4f) + baseClearancePadding;
+            return (Mathf.Max(footprint.x, footprint.y) * 0.5f) + radiusOffset + 0.15f;
+        }
+
+        public Vector3 GetSquadApproachPoint(CampaignGangSquad targetSquad)
+        {
+            if (targetSquad == null)
+            {
+                return squad != null ? squad.GroundPosition : transform.position;
+            }
+
+            return SanitizePoint(ComputeApproachPoint(targetSquad.GroundPosition, GetSquadApproachRadius(targetSquad)));
+        }
+
+        public bool IsWithinClashRange(CampaignGangSquad targetSquad, float tolerance = 1.25f)
+        {
+            if (targetSquad == null)
+            {
+                return false;
+            }
+
+            Vector3 squadPos = squad != null ? squad.GroundPosition : new Vector3(transform.position.x, 0f, transform.position.z);
+            float dist = Vector3.Distance(squadPos, targetSquad.GroundPosition);
+            return dist <= GetSquadApproachRadius(targetSquad) + tolerance;
+        }
+
+        private float GetSquadApproachRadius(CampaignGangSquad targetSquad)
+        {
+            float selfRadius = squad != null ? squad.SquadRadius : 1.4f;
+            return selfRadius + targetSquad.SquadRadius + 0.6f;
+        }
+
+        private Vector3 ComputeApproachPoint(Vector3 targetPos, float approachRadius)
+        {
+            Vector3 squadPos = squad != null ? squad.GroundPosition : new Vector3(transform.position.x, 0f, transform.position.z);
+            Vector3 dirToSquad = squadPos - targetPos;
+            dirToSquad.y = 0f;
+
+            if (dirToSquad.sqrMagnitude < 0.001f)
+            {
+                dirToSquad = Vector3.back;
+            }
+            else
+            {
+                dirToSquad.Normalize();
+            }
+
+            return targetPos + (dirToSquad * approachRadius);
         }
 
         public void StopMovement()
@@ -136,6 +232,8 @@ namespace Apradh.Campaign
             {
                 pathLineRenderer.enabled = false;
             }
+
+            OnMovementCancelled?.Invoke();
         }
 
         public void RefreshBaseCache()

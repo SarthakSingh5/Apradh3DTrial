@@ -1,13 +1,15 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
+using UnityEngine.Rendering;
 
 namespace Apradh.Campaign
 {
     /// <summary>
-    /// Routes single-tap/click selection for bases and gang squads, plus tap-to-move commands
-    /// while ignoring camera drags and UI clicks.
+    /// Routes single-tap/click selection for bases and squads, normal squad movement,
+    /// and Long-Press selected-card split + march/merge commands directly from map clicks.
     /// </summary>
     public class CampaignBaseSelector : MonoBehaviour
     {
@@ -16,18 +18,24 @@ namespace Apradh.Campaign
         [Header("References")]
         [SerializeField] private Camera targetCamera;
         [SerializeField] private Transform selectionIndicator;
+        [SerializeField] private CampaignBaseRaidController raidController;
+        [SerializeField] private CampaignBaseRecruitmentController recruitmentController;
+        [SerializeField] private CampaignTurnManager turnManager;
+        [SerializeField] private CampaignBasePanelUI basePanelUI;
+        [SerializeField] private CampaignSquadPanelUI squadPanelUI;
 
         [Header("Selection Settings")]
         [SerializeField] private LayerMask selectionLayerMask = ~0;
         [SerializeField] private float tapThresholdPixels = 8f;
         [SerializeField] private float maxRayDistance = 500f;
-        [SerializeField] private float rangeEdgeTolerance = 0.5f;
 
         [Header("Indicator Framing")]
         [SerializeField] private float indicatorPadding = 1.4f;
         [SerializeField] private float indicatorHeightOffset = 0.04f;
         [SerializeField] private float indicatorThickness = 0.06f;
 
+        private readonly List<string> _selectedIdsBuffer = new List<string>();
+        private LineRenderer _basePreviewRangeRing;
         private bool _isTrackingPress;
         private bool _pressStartedOverUI;
         private Vector2 _pressScreenPos;
@@ -40,12 +48,52 @@ namespace Apradh.Campaign
 
         private void Awake()
         {
-            if (targetCamera == null)
-            {
-                targetCamera = Camera.main;
-            }
+            if (targetCamera == null) targetCamera = Camera.main;
+            if (raidController == null) raidController = FindFirstObjectByType<CampaignBaseRaidController>();
+            if (recruitmentController == null) recruitmentController = FindFirstObjectByType<CampaignBaseRecruitmentController>();
+            if (turnManager == null) turnManager = FindFirstObjectByType<CampaignTurnManager>();
+            if (basePanelUI == null) basePanelUI = FindFirstObjectByType<CampaignBasePanelUI>();
+            if (squadPanelUI == null) squadPanelUI = FindFirstObjectByType<CampaignSquadPanelUI>();
 
             UpdateSelectionIndicator(null);
+            RefreshBasePreviewRangeRing();
+        }
+
+        private void OnEnable()
+        {
+            if (basePanelUI == null)
+            {
+                basePanelUI = FindFirstObjectByType<CampaignBasePanelUI>();
+            }
+
+            if (basePanelUI != null)
+            {
+                basePanelUI.OnCardSelectionChanged += HandleBaseCardSelectionChanged;
+            }
+
+            RefreshBasePreviewRangeRing();
+        }
+
+        private void OnDisable()
+        {
+            if (basePanelUI != null)
+            {
+                basePanelUI.OnCardSelectionChanged -= HandleBaseCardSelectionChanged;
+            }
+
+            if (_basePreviewRangeRing != null)
+            {
+                _basePreviewRangeRing.enabled = false;
+            }
+        }
+
+        private void OnDestroy()
+        {
+            if (_basePreviewRangeRing != null)
+            {
+                Destroy(_basePreviewRangeRing.gameObject);
+                _basePreviewRangeRing = null;
+            }
         }
 
         private void Update()
@@ -53,6 +101,13 @@ namespace Apradh.Campaign
             Mouse mouse = Mouse.current;
             if (mouse == null || targetCamera == null)
             {
+                return;
+            }
+
+            if ((turnManager != null && turnManager.IsProcessingTurn) ||
+                (raidController != null && raidController.IsRaidPromptOpen))
+            {
+                _isTrackingPress = false;
                 return;
             }
 
@@ -101,6 +156,7 @@ namespace Apradh.Campaign
 
             SelectedBase = baseNode;
             UpdateSelectionIndicator(SelectedBase);
+            RefreshBasePreviewRangeRing();
             OnBaseSelected?.Invoke(SelectedBase);
         }
 
@@ -140,41 +196,122 @@ namespace Apradh.Campaign
                 return;
             }
 
+            Vector2 screenPos = mouse.position.ReadValue();
+            if (TryExecuteSelectedCardsSplitOrder(screenPos))
+            {
+                return;
+            }
+
             if (SelectedSquad == null || !SelectedSquad.CanPlayerControl)
             {
                 return;
             }
 
-            if (TryGetGroundPoint(mouse.position.ReadValue(), out Vector3 groundPoint))
+            Ray ray = targetCamera.ScreenPointToRay(screenPos);
+            if (Physics.Raycast(ray, out RaycastHit hit, maxRayDistance, selectionLayerMask, QueryTriggerInteraction.Ignore))
             {
-                TryCommandSelectedSquadMove(groundPoint);
+                CampaignGangSquad hitSquad = hit.collider.GetComponentInParent<CampaignGangSquad>();
+                if (hitSquad != null)
+                {
+                    if (hitSquad.CanPlayerControl && raidController != null && raidController.RequestMergeIntoSquad(SelectedSquad, hitSquad))
+                    {
+                        return;
+                    }
+
+                    if (TryRequestSquadClash(SelectedSquad, hitSquad))
+                    {
+                        return;
+                    }
+                }
+
+                CampaignBaseNode hitBase = hit.collider.GetComponentInParent<CampaignBaseNode>();
+                if (hitBase != null)
+                {
+                    if (hitBase.IsPlayerOwned && raidController != null && raidController.RequestMergeIntoBase(SelectedSquad, hitBase))
+                    {
+                        return;
+                    }
+
+                    if (TryRequestBaseRaid(SelectedSquad, hitBase))
+                    {
+                        return;
+                    }
+                }
+            }
+
+            if (TryGetGroundPoint(screenPos, out Vector3 groundPoint))
+            {
+                TryCommandSquadMove(SelectedSquad, groundPoint);
             }
         }
 
         private void HandleTap(Vector2 screenPosition)
         {
+            // Priority 1: If player long-press selected unit cards in BasePanel or SquadPanel,
+            // tapping anywhere on the map splits and marches/merges ONLY those selected cards.
+            if (TryExecuteSelectedCardsSplitOrder(screenPosition))
+            {
+                return;
+            }
+
+            // Priority 2: Standard object raycast (Squads and Bases)
             Ray ray = targetCamera.ScreenPointToRay(screenPosition);
             if (Physics.Raycast(ray, out RaycastHit hit, maxRayDistance, selectionLayerMask, QueryTriggerInteraction.Ignore))
             {
                 CampaignGangSquad hitSquad = hit.collider.GetComponentInParent<CampaignGangSquad>();
                 if (hitSquad != null)
                 {
-                    SelectSquad(hitSquad);
+                    if (hitSquad == SelectedSquad)
+                    {
+                        SelectSquad(null);
+                    }
+                    else if (SelectedSquad != null && SelectedSquad.CanPlayerControl)
+                    {
+                        if (hitSquad.CanPlayerControl && raidController != null && raidController.RequestMergeIntoSquad(SelectedSquad, hitSquad))
+                        {
+                            return;
+                        }
+
+                        if (TryRequestSquadClash(SelectedSquad, hitSquad))
+                        {
+                            return;
+                        }
+
+                        SelectSquad(hitSquad);
+                    }
+                    else
+                    {
+                        SelectSquad(hitSquad);
+                    }
                     return;
                 }
 
                 CampaignBaseNode hitBase = hit.collider.GetComponentInParent<CampaignBaseNode>();
                 if (hitBase != null)
                 {
+                    if (SelectedSquad != null && SelectedSquad.CanPlayerControl)
+                    {
+                        if (hitBase.IsPlayerOwned && raidController != null && raidController.RequestMergeIntoBase(SelectedSquad, hitBase))
+                        {
+                            return;
+                        }
+
+                        if (TryRequestBaseRaid(SelectedSquad, hitBase))
+                        {
+                            return;
+                        }
+                    }
+
                     SelectBase(hitBase);
                     return;
                 }
             }
 
+            // Priority 3: Whole SelectedSquad ground march
             if (SelectedSquad != null &&
                 SelectedSquad.CanPlayerControl &&
                 TryGetGroundPoint(screenPosition, out Vector3 groundPoint) &&
-                TryCommandSelectedSquadMove(groundPoint))
+                TryCommandSquadMove(SelectedSquad, groundPoint))
             {
                 return;
             }
@@ -182,20 +319,138 @@ namespace Apradh.Campaign
             ClearAllSelections();
         }
 
-        private bool TryCommandSelectedSquadMove(Vector3 groundPoint)
+        private bool TryExecuteSelectedCardsSplitOrder(Vector2 screenPosition)
         {
-            if (SelectedSquad == null || SelectedSquad.RemainingMovementRange <= 0.05f)
+            if (recruitmentController == null)
             {
                 return false;
             }
 
-            float distance = Vector3.Distance(SelectedSquad.GroundPosition, groundPoint);
-            if (distance > SelectedSquad.RemainingMovementRange + rangeEdgeTolerance)
+            bool fromBase = SelectedBase != null && SelectedBase.IsPlayerOwned && basePanelUI != null && basePanelUI.HasSelectedCards;
+            bool fromSquad = SelectedSquad != null && SelectedSquad.CanPlayerControl && squadPanelUI != null && squadPanelUI.HasSelectedCards;
+
+            if (!fromBase && !fromSquad)
             {
                 return false;
             }
 
-            CampaignSquadMovement movement = SelectedSquad.GetComponent<CampaignSquadMovement>();
+            Ray ray = targetCamera.ScreenPointToRay(screenPosition);
+            CampaignGangSquad hitSquad = null;
+            CampaignBaseNode hitBase = null;
+
+            if (Physics.Raycast(ray, out RaycastHit hit, maxRayDistance, selectionLayerMask, QueryTriggerInteraction.Ignore))
+            {
+                hitSquad = hit.collider.GetComponentInParent<CampaignGangSquad>();
+                hitBase = hit.collider.GetComponentInParent<CampaignBaseNode>();
+            }
+
+            // Tapping the same base you're currently inspecting shouldn't split onto itself
+            if (fromBase && hitBase == SelectedBase)
+            {
+                return false;
+            }
+
+            Vector3 groundPoint = Vector3.zero;
+            bool hasGroundPoint = TryGetGroundPoint(screenPosition, out groundPoint);
+            if (hitSquad == null && hitBase == null && !hasGroundPoint)
+            {
+                return false;
+            }
+
+            _selectedIdsBuffer.Clear();
+            CampaignGangSquad movingSquad = null;
+
+            if (fromBase)
+            {
+                basePanelUI.CopySelectedCardIds(_selectedIdsBuffer);
+                if (!recruitmentController.SplitCardsFromBase(SelectedBase, _selectedIdsBuffer, out movingSquad) || movingSquad == null)
+                {
+                    return true;
+                }
+                basePanelUI.ClearCardSelection();
+            }
+            else
+            {
+                squadPanelUI.CopySelectedCardIds(_selectedIdsBuffer);
+                if (!recruitmentController.SplitCardsFromSquad(SelectedSquad, _selectedIdsBuffer, out movingSquad) || movingSquad == null)
+                {
+                    return true;
+                }
+                squadPanelUI.ClearCardSelection();
+            }
+
+            SelectSquad(movingSquad);
+
+            if (hitSquad != null)
+            {
+                if (hitSquad.CanPlayerControl && raidController != null)
+                {
+                    raidController.RequestMergeIntoSquad(movingSquad, hitSquad);
+                }
+                else
+                {
+                    TryRequestSquadClash(movingSquad, hitSquad);
+                }
+                return true;
+            }
+
+            if (hitBase != null)
+            {
+                if (hitBase.IsPlayerOwned && raidController != null)
+                {
+                    raidController.RequestMergeIntoBase(movingSquad, hitBase);
+                }
+                else
+                {
+                    TryRequestBaseRaid(movingSquad, hitBase);
+                }
+                return true;
+            }
+
+            TryCommandSquadMove(movingSquad, groundPoint);
+            return true;
+        }
+
+        private bool TryRequestSquadClash(CampaignGangSquad attacker, CampaignGangSquad targetSquad)
+        {
+            if (attacker == null || !attacker.CanPlayerControl || raidController == null)
+            {
+                return false;
+            }
+
+            if (targetSquad == attacker || targetSquad.OwnerFaction == attacker.OwnerFaction)
+            {
+                return false;
+            }
+
+            return raidController.CanInitiateOrMarchToSquadClash(attacker, targetSquad) &&
+                   raidController.RequestSquadClash(attacker, targetSquad);
+        }
+
+        private bool TryRequestBaseRaid(CampaignGangSquad attacker, CampaignBaseNode targetBase)
+        {
+            if (attacker == null || !attacker.CanPlayerControl || raidController == null)
+            {
+                return false;
+            }
+
+            if (targetBase.OwnerFaction == attacker.OwnerFaction)
+            {
+                return false;
+            }
+
+            return raidController.CanInitiateOrMarchToRaid(attacker, targetBase) &&
+                   raidController.RequestBaseRaid(attacker, targetBase);
+        }
+
+        private static bool TryCommandSquadMove(CampaignGangSquad squad, Vector3 groundPoint)
+        {
+            if (squad == null || squad.RemainingMovementRange <= 0.05f)
+            {
+                return false;
+            }
+
+            CampaignSquadMovement movement = squad.GetComponent<CampaignSquadMovement>();
             if (movement == null)
             {
                 return false;
@@ -257,6 +512,80 @@ namespace Apradh.Campaign
             selectionIndicator.gameObject.SetActive(true);
         }
 
+        private void HandleBaseCardSelectionChanged()
+        {
+            RefreshBasePreviewRangeRing();
+        }
+
+        private void RefreshBasePreviewRangeRing()
+        {
+            bool shouldShow = SelectedBase != null &&
+                              SelectedBase.IsPlayerOwned &&
+                              basePanelUI != null &&
+                              basePanelUI.HasSelectedCards;
+
+            if (!shouldShow)
+            {
+                if (_basePreviewRangeRing != null)
+                {
+                    _basePreviewRangeRing.enabled = false;
+                }
+                return;
+            }
+
+            float minMove = basePanelUI.GetSelectedCardsMinMovement();
+            if (minMove <= 0.25f)
+            {
+                if (_basePreviewRangeRing != null)
+                {
+                    _basePreviewRangeRing.enabled = false;
+                }
+                return;
+            }
+
+            EnsureBasePreviewRangeRing();
+
+            Vector2 footprint = SelectedBase.FootprintSize;
+            float spawnOffset = (Mathf.Max(footprint.x, footprint.y) * 0.5f) + 2.4f;
+            Vector3 center = SelectedBase.GroundPosition;
+            _basePreviewRangeRing.transform.position = new Vector3(center.x, 0.03f, center.z);
+            _basePreviewRangeRing.enabled = true;
+            CampaignSquadVisual.DrawCircle(
+                _basePreviewRangeRing,
+                spawnOffset + minMove,
+                0.22f,
+                new Color(0.22f, 0.92f, 0.65f, 0.8f),
+                56);
+        }
+
+        private void EnsureBasePreviewRangeRing()
+        {
+            if (_basePreviewRangeRing != null)
+            {
+                return;
+            }
+
+            GameObject ringGo = new GameObject("BasePreviewRangeRing");
+            ringGo.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
+
+            LineRenderer lr = ringGo.AddComponent<LineRenderer>();
+            Shader shader = Shader.Find("Sprites/Default");
+            if (shader == null)
+            {
+                shader = Shader.Find("Universal Render Pipeline/Unlit");
+            }
+
+            if (shader != null)
+            {
+                lr.sharedMaterial = new Material(shader);
+            }
+
+            lr.shadowCastingMode = ShadowCastingMode.Off;
+            lr.receiveShadows = false;
+            lr.enabled = false;
+            _basePreviewRangeRing = lr;
+        }
+
         private static bool IsPointerOverUI()
         {
             return EventSystem.current != null && EventSystem.current.IsPointerOverGameObject();
@@ -270,4 +599,3 @@ namespace Apradh.Campaign
         }
     }
 }
-

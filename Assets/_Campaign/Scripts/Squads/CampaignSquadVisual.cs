@@ -26,6 +26,7 @@ namespace Apradh.Campaign
 
         private MaterialPropertyBlock _propertyBlock;
         private bool _isSelected;
+        private float? _previewRangeOverride;
 
         private void Awake()
         {
@@ -69,7 +70,17 @@ namespace Apradh.Campaign
         public void SetSelected(bool selected)
         {
             _isSelected = selected;
+            if (!selected)
+            {
+                _previewRangeOverride = null;
+            }
             RefreshVisual();
+        }
+
+        public void SetPreviewRangeOverride(float? previewRange)
+        {
+            _previewRangeOverride = previewRange;
+            UpdateRangeRing();
         }
 
         public void RefreshVisual()
@@ -131,10 +142,12 @@ namespace Apradh.Campaign
                 return;
             }
 
-            float range = squad != null ? squad.RemainingMovementRange : 0f;
-            bool show = Application.isPlaying && _isSelected && range > 0.25f;
-            rangeRingRenderer.enabled = show;
-            if (!show)
+            float range = _previewRangeOverride.HasValue
+                ? _previewRangeOverride.Value
+                : (squad != null ? squad.RemainingMovementRange : 0f);
+            bool canShowRange = Application.isPlaying && _isSelected && squad != null && squad.CanPlayerControl && range > 0.25f;
+            rangeRingRenderer.enabled = canShowRange;
+            if (!canShowRange)
             {
                 return;
             }
@@ -142,7 +155,7 @@ namespace Apradh.Campaign
             DrawCircle(rangeRingRenderer, range, 0.22f, rangeRingColor, circleSegments);
         }
 
-        private static void DrawCircle(LineRenderer lr, float radius, float width, Color color, int segments)
+        public static void DrawCircle(LineRenderer lr, float radius, float width, Color color, int segments)
         {
             lr.useWorldSpace = false;
             lr.loop = true;

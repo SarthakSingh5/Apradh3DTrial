@@ -1,0 +1,21 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a9fbbd263546be74987879cab07c2ec6, type: 3}
+  m_Name: Unit_Handgun
+  m_EditorClassIdentifier: 
+  unitId: handgun
+  unitName: Handgun
+  shortTag: HG
+  recruitCost: 120
+  combatPower: 10
+  movementPointsPerTurn: 26
+  cardColor: {r: 0.28, g: 0.48, b: 0.36, a: 1}

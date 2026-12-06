@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace Apradh.Campaign
@@ -12,11 +13,25 @@ namespace Apradh.Campaign
         [SerializeField] private CampaignFactionData ownerFaction;
         [SerializeField] private Vector2 overrideFootprintSize = Vector2.zero;
 
+        [Header("Units & Recruitment (20-Card Capacity)")]
+        [SerializeField] private CampaignUnitRoster garrison = new CampaignUnitRoster(CampaignUnitRoster.DefaultMaxCapacity);
+        [SerializeField] private List<CampaignUnitTypeData> recruitableUnitTypes = new List<CampaignUnitTypeData>();
+
+        private void Awake()
+        {
+            garrison.SetMaxTotalUnits(CampaignUnitRoster.DefaultMaxCapacity);
+            garrison.EnsureInstanceIds();
+        }
+
         public string BaseName => baseName;
         public CampaignFactionData OwnerFaction => ownerFaction;
+        public bool IsPlayerOwned => ownerFaction != null && ownerFaction.IsPlayerControlled;
+        public CampaignUnitRoster Garrison => garrison;
+        public IReadOnlyList<CampaignUnitTypeData> RecruitableUnitTypes => recruitableUnitTypes;
         public Vector3 GroundPosition => new Vector3(transform.position.x, 0f, transform.position.z);
 
         public event Action<CampaignFactionData> OnOwnerChanged;
+        public event Action OnGarrisonChanged;
 
         /// <summary>
         /// Ground XZ dimensions used for sizing selection highlights and ownership rings.
@@ -45,6 +60,11 @@ namespace Apradh.Campaign
             ownerFaction = newOwner;
             RefreshOwnershipVisual();
             OnOwnerChanged?.Invoke(ownerFaction);
+        }
+
+        public void NotifyGarrisonChanged()
+        {
+            OnGarrisonChanged?.Invoke();
         }
 
         private void RefreshOwnershipVisual()

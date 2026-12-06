@@ -4,7 +4,8 @@ using UnityEngine;
 namespace Apradh.Campaign
 {
     /// <summary>
-    /// Core identity, faction ownership, and movement budget for a campaign gang squad on the map.
+    /// Represents a moving army/squad on the campaign map holding up to 20 individual unit cards
+    /// (Gun units and optional General cards). Movement is governed by the slowest card in the squad.
     /// </summary>
     public class CampaignGangSquad : MonoBehaviour
     {
@@ -13,12 +14,27 @@ namespace Apradh.Campaign
         [SerializeField] private CampaignFactionData ownerFaction;
 
         [Header("Movement")]
+        [SerializeField] private float defaultFallbackMovement = 24f;
         [SerializeField] private float maxMovementRange = 24f;
         [SerializeField] private float remainingMovementRange = 24f;
         [SerializeField] private float squadRadius = 1.4f;
 
-        public string SquadName => squadName;
+        [Header("Units (20-Card Capacity)")]
+        [SerializeField] private CampaignUnitRoster unitRoster = new CampaignUnitRoster(CampaignUnitRoster.DefaultMaxCapacity);
+
+        public string SquadName
+        {
+            get
+            {
+                CampaignRosterUnit gen = unitRoster.GetPrimaryGeneral();
+                return gen != null ? $"{gen.DisplayName}'s Crew" : squadName;
+            }
+        }
+
         public CampaignFactionData OwnerFaction => ownerFaction;
+        public CampaignUnitRoster UnitRoster => unitRoster;
+        public CampaignRosterUnit PrimaryGeneral => unitRoster.GetPrimaryGeneral();
+        public int TotalCombatPower => unitRoster.TotalCombatPower;
         public float MaxMovementRange => maxMovementRange;
         public float RemainingMovementRange => remainingMovementRange;
         public float SquadRadius => squadRadius;
@@ -26,6 +42,13 @@ namespace Apradh.Campaign
         public Vector3 GroundPosition => new Vector3(transform.position.x, 0f, transform.position.z);
 
         public event Action OnSquadChanged;
+
+        private void Awake()
+        {
+            unitRoster.SetMaxTotalUnits(CampaignUnitRoster.DefaultMaxCapacity);
+            unitRoster.EnsureInstanceIds();
+            RecalculateMovementBudget(false);
+        }
 
         public void SetOwnerFaction(CampaignFactionData newOwner)
         {
@@ -38,6 +61,26 @@ namespace Apradh.Campaign
             OnSquadChanged?.Invoke();
         }
 
+        public void SetSquadName(string newName)
+        {
+            if (!string.IsNullOrWhiteSpace(newName))
+            {
+                squadName = newName;
+                OnSquadChanged?.Invoke();
+            }
+        }
+
+        public bool TryAddUnit(CampaignUnitTypeData unitType, int amount = 1)
+        {
+            if (!unitRoster.TryAddUnit(unitType, amount))
+            {
+                return false;
+            }
+
+            RecalculateMovementBudget(true);
+            return true;
+        }
+
         public void ConsumeMovement(float distance)
         {
             if (distance <= 0f)
@@ -45,21 +88,49 @@ namespace Apradh.Campaign
                 return;
             }
 
-            remainingMovementRange = Mathf.Max(0f, remainingMovementRange - distance);
-            OnSquadChanged?.Invoke();
+            unitRoster.ConsumeMovement(distance);
+            RecalculateMovementBudget(true);
         }
 
         public void ResetMovement()
         {
-            remainingMovementRange = maxMovementRange;
-            OnSquadChanged?.Invoke();
+            unitRoster.ResetAllMovement();
+            RecalculateMovementBudget(true);
+        }
+
+        public void NotifyRosterChanged()
+        {
+            RecalculateMovementBudget(true);
+        }
+
+        public void RecalculateMovementBudget(bool notify)
+        {
+            float minMax = unitRoster.GetMinMaxMovementPoints();
+            float minRem = unitRoster.GetMinRemainingMovement();
+
+            if (minMax >= float.MaxValue * 0.5f)
+            {
+                maxMovementRange = defaultFallbackMovement;
+                remainingMovementRange = 0f;
+            }
+            else
+            {
+                maxMovementRange = Mathf.Max(1f, minMax);
+                remainingMovementRange = Mathf.Clamp(minRem, 0f, maxMovementRange);
+            }
+
+            if (notify)
+            {
+                OnSquadChanged?.Invoke();
+            }
         }
 
         private void OnValidate()
         {
-            maxMovementRange = Mathf.Max(1f, maxMovementRange);
-            remainingMovementRange = Mathf.Clamp(remainingMovementRange, 0f, maxMovementRange);
+            defaultFallbackMovement = Mathf.Max(1f, defaultFallbackMovement);
             squadRadius = Mathf.Max(0.3f, squadRadius);
+            unitRoster.SetMaxTotalUnits(CampaignUnitRoster.DefaultMaxCapacity);
+            RecalculateMovementBudget(false);
             OnSquadChanged?.Invoke();
         }
 
@@ -70,4 +141,3 @@ namespace Apradh.Campaign
         }
     }
 }
-

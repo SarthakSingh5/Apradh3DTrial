@@ -1,0 +1,117 @@
+Apradh Campaign System — Progress & Feature Log
+=================================================
+Scope: Strictly inside Assets/_Campaign/ (Unity 6000.0.26f1, URP, Input System).
+Design Pillar: Mirzapur-style flat regional board + 3D bases + Total War open movement + high-adrenaline combat later, tailored for casual zero-friction mobile play (tested on PC controls for now).
+
+COMPLETED FEATURES
+------------------
+
+[Feature 1] Flat Map Plane, Base Boxes & Camera Movement
+- Scripts:
+  * Scripts/Map/CampaignMapBounds.cs — Single source of truth for playable XZ map bounds & clamping.
+  * Scripts/Map/CampaignBaseNode.cs — Base marker on map.
+  * Scripts/Camera/CampaignCameraController.cs — Clash-of-Clans-style Pan + Zoom camera (North-up locked, ~55° pitch, Left/Middle mouse drag with 8px tap threshold, WASD/Arrows, Scroll zoom).
+- Editor Setup: Editor/CampaignFeature1Setup.cs ("Apradh > Campaign > Create Feature 1 Greybox Scene")
+- Scene: Scenes/CampaignMap.unity (100x100 flat plane + 6 greybox bases).
+
+[Feature 2] Base Selection & Placeholder Base Panel UI
+- Scripts:
+  * Scripts/Selection/CampaignBaseSelector.cs — Tap/click raycasting ignoring camera drags and UI clicks, with ground selection highlight.
+  * Scripts/UI/CampaignBasePanelUI.cs — Compact bottom-docked panel showing selected base name, Close (X), and 3 placeholder action slots.
+- Editor Setup: Editor/CampaignFeature2Setup.cs ("Apradh > Campaign > Setup Feature 2 (Selection & Base UI)")
+
+[Feature 3] Factions & Base Ownership Visuals
+- Scripts:
+  * Scripts/Factions/CampaignFactionData.cs — ScriptableObject defining Faction ID, Name, Color, and Player flag.
+  * Scripts/Map/CampaignBaseOwnershipVisual.cs — Keeps 3D base models un-tinted for real art; shows ownership via a colored Flag Pole/Banner and Ground Border Ring.
+  * Updated CampaignBaseNode.cs & CampaignBasePanelUI.cs with OwnerFaction and faction badge display.
+- Assets: Data/Factions/Faction_Player.asset, Faction_Rival.asset, Faction_Neutral.asset.
+- Editor Setup: Editor/CampaignFeature3Setup.cs ("Apradh > Campaign > Setup Feature 3 (Factions & Base Ownership)")
+
+[Feature 4] Gang Squad & Total War Open Movement
+- Scripts:
+  * Scripts/Squads/CampaignGangSquad.cs — Squad identity, owner faction, movement range budget, and radius.
+  * Scripts/Squads/CampaignSquadVisual.cs — Faction flag tint, gold selection ring, and green Movement Range Circle.
+  * Scripts/Squads/CampaignSquadMovement.cs — Open XZ movement with obstacle-detour waypoints around bases and live path LineRenderer.
+  * Scripts/UI/CampaignSquadPanelUI.cs — Bottom Squad Panel.
+  * Updated CampaignBaseSelector.cs: Tap anywhere on map (even outside range circle) to march/clamp to max edge; tap selected squad again or X to close.
+- Editor Setup: Editor/CampaignFeature4Setup.cs ("Apradh > Campaign > Setup Feature 4 (Gang Squad & Open Movement)")
+
+[Feature 5] Turn System & End Turn HUD
+- Scripts:
+  * Scripts/Turns/CampaignTurnManager.cs — Turn counter, stops mid-march movement on turn end, refills squad movement each turn.
+  * Scripts/UI/CampaignTurnHUD.cs — Top-left Turn badge and bottom-right End Turn button.
+- Editor Setup: Editor/CampaignFeature5Setup.cs ("Apradh > Campaign > Setup Feature 5 (Turn System & End Turn HUD)")
+
+[Feature 6] Attack & Capture Bases (Total War Flow)
+- Scripts:
+  * Scripts/Combat/CampaignBaseRaidController.cs — Marches squad to non-friendly base perimeter and opens pre-battle prompt on arrival.
+  * Scripts/UI/CampaignBaseRaidPanelUI.cs — Centered BaseRaidModal with Capture (Placeholder Win) and Retreat / Cancel.
+  * Updated CampaignSquadMovement.cs & CampaignBaseSelector.cs.
+- Editor Setup: Editor/CampaignFeature6Setup.cs ("Apradh > Campaign > Setup Feature 6 (Attack & Capture Bases)")
+
+[Feature 7] Rival Gang Squads & Squad Clash
+- Scripts:
+  * Extended CampaignBaseRaidController.cs, CampaignBaseRaidPanelUI.cs, CampaignSquadMovement.cs, and CampaignBaseSelector.cs to support Squad-vs-Squad interception and Clash modal (Defeat Squad placeholder win).
+  * Updated CampaignSquadVisual.cs & CampaignSquadPanelUI.cs for inspect-only mode on Rival squads.
+- Editor Setup: Editor/CampaignFeature7Setup.cs ("Apradh > Campaign > Setup Feature 7 (Rival Squads & Squad Clash)")
+
+[Feature 8] Utility-Based Strategic Rival AI
+- Scripts:
+  * Scripts/AI/CampaignAIController.cs — Once-per-turn Utility AI evaluating Defend Threatened Base, Capture Independent Base, and Attack Player Base/Squad, with visible turn playback.
+  * Updated CampaignTurnManager.cs & CampaignTurnHUD.cs for async AI turn phase ("Rival Turn...") and CampaignBaseRaidController/PanelUI for AI Defense Mode ("Defend {Base/Squad}!").
+- Editor Setup: Editor/CampaignFeature8Setup.cs ("Apradh > Campaign > Setup Feature 8 (Strategic Rival AI)")
+
+[Feature 9] Cash Economy & Generals System (Family & Normal)
+- Scripts:
+  * Scripts/Factions/CampaignGeneral.cs — General data (Family Member vs Normal Captain, faction, assigned squad).
+  * Scripts/Factions/CampaignFactionRoster.cs — Faction cash treasury, +Rs. 300/base turn income, hiring Normal Generals, and assigning/swapping Generals anytime (squads always keep a General).
+  * Scripts/UI/CampaignGeneralPickerUI.cs — Modal to assign/swap Generals onto any player squad anytime or hire new Normal Generals.
+  * Updated CampaignGangSquad.cs, CampaignTurnManager.cs, CampaignTurnHUD.cs (Cash HUD badge), CampaignSquadPanelUI.cs (General display + Change General button), CampaignBaseRaidController.cs, and CampaignBaseSelector.cs.
+- Editor Setup: Editor/CampaignFeature9Setup.cs ("Apradh > Campaign > Setup Feature 9 (Cash & Generals)")
+
+[Feature 10] Base Units, Garrisons, Two-Tab Base Panel & Unit Cards
+- Scripts:
+  * Scripts/Units/CampaignUnitTypeData.cs — ScriptableObject unit archetype (name, shortTag, cost, combat power, cardColor).
+  * Scripts/Units/CampaignUnitRoster.cs — Shared unit stack & power roster used by both bases and squads.
+  * Scripts/Combat/CampaignBaseRecruitmentController.cs — Enforces raising new squads (requires available General + friendly base) and recruiting units into Base Garrison or stationed friendly squads ONLY at a friendly base.
+  * Scripts/UI/CampaignUnitCardUI.cs — Reusable visual Unit Card widget showing stacked unit count badge (x2, x3) and power/cost.
+  * Scripts/UI/CampaignBaseRecruitModalUI.cs — Modal for raising new squads (picking/hiring a General).
+  * Updated CampaignBaseNode.cs (Garrison + RecruitableUnitTypes), CampaignGangSquad.cs (UnitRoster), CampaignBasePanelUI.cs (Two-tab layout: Building tab with construction slot placeholders + Army tab with stacked Unit Cards, Garrison/Stationed Squad switcher, 1-tap Unit Card recruitment, and Raise Squad), CampaignSquadPanelUI.cs (Units summary), CampaignBaseRaidPanelUI.cs (Unit counts & power in battle prompt), and CampaignBaseSelector.cs.
+- Assets: Data/Units/Unit_LathiGoons.asset, Unit_DesiShooters.asset, Unit_HeavyEnforcers.asset; Prefabs/PlayerGangSquad.prefab.
+- Editor Setup: Editor/CampaignFeature10Setup.cs ("Apradh > Campaign > Setup Feature 10 (Base Units & Recruitment)")
+
+[Feature 11] 4 Gun Unit Types, General Attributes, Per-Unit Movement & Long-Press Split/Transfer
+- Scripts:
+  * Scripts/UI/CampaignUnitSelectionHelper.cs — Shared WhatsApp-style multi-select state & quantity tracking for Unit Cards.
+  * Updated CampaignUnitTypeData.cs (MovementPointsPerTurn), CampaignUnitRoster.cs (per-stack remainingMovement, slowest-member calculation, ExtractUnits, End-Turn consolidation).
+  * Updated CampaignGeneral.cs & CampaignFactionRoster.cs (individual PowerBonus & MovementPointsPerTurn with equal Family/Normal potential; optional Generals via DetachGeneralFromSquad).
+  * Updated CampaignGangSquad.cs (TotalCombatPower = units + General, Effective movement = Min remaining movement of all units + General).
+  * Updated CampaignBaseRecruitmentController.cs (Raise squads with or without General; SplitSquadFromBase; SplitSquadFromSquad; TransferUnits Base <-> Squad & Squad <-> Squad).
+  * Updated CampaignUnitCardUI.cs (Long-press 0.35s / Shift+Click multi-select, highlight border, - / + count stepper).
+  * Updated CampaignBasePanelUI.cs, CampaignSquadPanelUI.cs (visual Unit Cards + field Split/Store/Transfer), CampaignGeneralPickerUI.cs (General stats + Detach), CampaignBaseRecruitModalUI.cs (Raise Without General), CampaignSquadTransferModalUI.cs, CampaignBaseRaidController.cs, CampaignBaseRaidPanelUI.cs, CampaignBaseSelector.cs, and CampaignTurnManager.cs.
+- Assets: Data/Units/Unit_Handgun.asset, Unit_Shotgun.asset, Unit_SMG.asset, Unit_AssaultRifle.asset.
+- Editor Setup: Editor/CampaignFeature11Setup.cs ("Apradh > Campaign > Setup Feature 11 (Gun Units, Per-Unit Move & Split)")
+
+[Feature 12] Pure 20-Card Total War Tray, General-as-Unit & Long-Press Split/Move
+- Scripts:
+  * Unified CampaignUnitRoster.cs (CampaignRosterUnit individual card up to 20 cards per Base/Squad; Generals live as GEN cards directly inside the 20-card tray; slowest-card remaining movement rule).
+  * Updated CampaignGeneral.cs & CampaignFactionRoster.cs (HireNormalGeneralIntoBase adds a GEN card straight into the Base's 20-card tray).
+  * Updated CampaignGangSquad.cs & CampaignBaseNode.cs (20-card capacity; SquadName adopts primary General card if present).
+  * Updated CampaignBaseRecruitmentController.cs & CampaignBaseRaidController.cs (SplitCardsFromBase, SplitCardsFromSquad, MergeSquadIntoBase, MergeSquadIntoSquad; zero extra modal buttons).
+  * Updated CampaignBaseSelector.cs (Tapping empty map/enemy/friendly Base/friendly Squad with Long-Press selected cards splits & marches/merges ONLY those cards; Left-Tap or Right-Click with a whole squad selected also merges into a tapped friendly Base or friendly Squad).
+  * Updated CampaignUnitCardUI.cs, CampaignUnitSelectionHelper.cs, CampaignBasePanelUI.cs (10x2 20-card grid + 1-tap Gun & Hire General cards), and CampaignSquadPanelUI.cs (10x2 20-card grid).
+  * Removed obsolete modal scripts (CampaignGeneralPickerUI, CampaignBaseRecruitModalUI, CampaignSquadTransferModalUI) and superseded Feature 9–11 setup scripts.
+- Editor Setup: Editor/CampaignFeature12Setup.cs ("Apradh > Campaign > Setup Feature 12 (20-Card Total War Army System)")
+
+[Feature 13] Live Detachment Circle, Power Combat Auto-Resolve & Recruiting Rival AI
+- Scripts:
+  * Scripts/Combat/CampaignCombatResolver.cs — Power-weighted win odds estimation (AttackerWinChance, verdict labels, expected casualties) and ResolveAutoCombat with loser wipeout & winner proportional casualties.
+  * Updated CampaignUnitRoster.cs (ApplyCasualties sacrificing regular units before GEN cards), CampaignBaseNode.cs (OnGarrisonChanged), and CampaignBasePanelUI.cs / CampaignSquadPanelUI.cs / CampaignSquadVisual.cs / CampaignBaseSelector.cs (live movement circle preview for Long-Press selected cards).
+  * Updated CampaignBaseRaidController.cs & CampaignBaseRaidPanelUI.cs (Win Odds % preview, Auto-Resolve vs Retreat/Surrender, and post-battle Victory/Defeat casualties summary modal).
+  * Updated CampaignFactionRoster.cs & CampaignBaseRecruitmentController.cs (faction-agnostic recruitment, hiring, and base-splitting helpers).
+  * Updated CampaignAIController.cs (AI treasury unit/general recruitment, surplus field army spawning, power-odds target filtering, neutral garrison combat, and outmatched squad regrouping/merging).
+
+PLANNED NEXT FEATURES (DISCUSSED, NOT YET BUILT)
+-----------------------------------------------
+- Future: Regional Base Fronts & Rackets, Heat/Fear/Honor & Syndicate Council Politics, Battle Scene Bridge, Mobile Touch Optimization.
