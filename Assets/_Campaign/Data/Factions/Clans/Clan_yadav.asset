@@ -17,3 +17,5 @@ MonoBehaviour:
   factionGroup: Yadav
   isPlayerControlled: 0
   factionColor: {r: 0.45, g: 0.32, b: 0.72, a: 1}
+  defaultAggressiveness: 25
+  defaultReliability: 30

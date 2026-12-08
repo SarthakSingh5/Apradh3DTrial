@@ -127,10 +127,12 @@ namespace Apradh.Campaign
             string defenderFaction = targetBase.OwnerFaction != null ? targetBase.OwnerFaction.FactionName : "Unclaimed";
 
             CampaignCombatOdds odds = CampaignCombatResolver.CalculateOdds(attacker.UnitRoster, targetBase.Garrison);
+            string title = $"Raid {targetBase.BaseName}?";
             string confirmLabel = odds.IsWalkIn ? "Capture Empty Base" : "Auto-Resolve";
+            string warNotice = BuildWarNotice(attacker.OwnerFaction, targetBase.OwnerFaction, ref title, ref confirmLabel, odds.IsWalkIn);
 
             ShowPreBattleModal(
-                $"Raid {targetBase.BaseName}?",
+                title,
                 $"{attacker.SquadName} ({attackerFaction}) - {attacker.UnitRoster.TotalUnitCount} Units (Power {attacker.TotalCombatPower})",
                 $"{defenderFaction} Garrison - {targetBase.Garrison.TotalUnitCount} Units (Power {targetBase.Garrison.TotalCombatPower})",
                 odds,
@@ -138,7 +140,8 @@ namespace Apradh.Campaign
                 GetFactionColor(attacker.OwnerFaction, new Color(0.22f, 0.72f, 0.42f, 1f)),
                 GetFactionColor(targetBase.OwnerFaction, new Color(0.68f, 0.44f, 0.24f, 1f)),
                 confirmLabel,
-                "Retreat");
+                "Retreat",
+                warNotice);
         }
 
         private void HandleSquadClashPromptOpened(CampaignGangSquad attacker, CampaignGangSquad targetSquad)
@@ -152,16 +155,21 @@ namespace Apradh.Campaign
             string defenderFaction = targetSquad.OwnerFaction != null ? targetSquad.OwnerFaction.FactionName : "Rival";
             CampaignCombatOdds odds = CampaignCombatResolver.CalculateOdds(attacker.UnitRoster, targetSquad.UnitRoster);
 
+            string title = $"Clash with {targetSquad.SquadName}?";
+            string confirmLabel = "Auto-Resolve";
+            string warNotice = BuildWarNotice(attacker.OwnerFaction, targetSquad.OwnerFaction, ref title, ref confirmLabel, false);
+
             ShowPreBattleModal(
-                $"Clash with {targetSquad.SquadName}?",
+                title,
                 $"{attacker.SquadName} ({attackerFaction}) - {attacker.UnitRoster.TotalUnitCount} Units (Power {attacker.TotalCombatPower})",
                 $"{targetSquad.SquadName} ({defenderFaction}) - {targetSquad.UnitRoster.TotalUnitCount} Units (Power {targetSquad.TotalCombatPower})",
                 odds,
                 true,
                 GetFactionColor(attacker.OwnerFaction, new Color(0.22f, 0.72f, 0.42f, 1f)),
                 GetFactionColor(targetSquad.OwnerFaction, new Color(0.80f, 0.26f, 0.26f, 1f)),
-                "Auto-Resolve",
-                "Retreat");
+                confirmLabel,
+                "Retreat",
+                warNotice);
         }
 
         private void HandleAIDefensePromptOpened(CampaignGangSquad aiAttacker, CampaignBaseNode playerBase, CampaignGangSquad playerSquad)
@@ -217,7 +225,8 @@ namespace Apradh.Campaign
             Color playerColor,
             Color enemyColor,
             string confirmLabel,
-            string cancelLabel)
+            string cancelLabel,
+            string extraWarning = null)
         {
             string expectedLosses = odds.GetEstimatedCasualtiesLabel(isPlayerAttacker);
 
@@ -230,10 +239,11 @@ namespace Apradh.Campaign
 
             if (detailsText != null)
             {
+                string warningSuffix = string.IsNullOrEmpty(extraWarning) ? string.Empty : $"\n{extraWarning}";
                 detailsText.text =
                     $"Attacker: {attackerInfo}\n" +
                     $"Defender: {defenderInfo}\n\n" +
-                    $"Expected Losses: {expectedLosses}";
+                    $"Expected Losses: {expectedLosses}{warningSuffix}";
             }
 
             if (captureButton != null)
@@ -536,6 +546,36 @@ namespace Apradh.Campaign
             rect.offsetMin = Vector2.zero;
             rect.offsetMax = Vector2.zero;
             return label;
+        }
+
+        private static string BuildWarNotice(
+            CampaignFactionData attackerFaction,
+            CampaignFactionData defenderFaction,
+            ref string title,
+            ref string confirmLabel,
+            bool isWalkIn)
+        {
+            if (attackerFaction == null || defenderFaction == null || attackerFaction == defenderFaction)
+            {
+                return null;
+            }
+
+            CampaignDiplomacyManager diplomacy = CampaignDiplomacyManager.EnsureInstance();
+            if (diplomacy == null || diplomacy.AreAtWar(attackerFaction, defenderFaction))
+            {
+                return null;
+            }
+
+            CampaignDiplomacyStanding standing = diplomacy.GetStanding(attackerFaction, defenderFaction);
+            title = $"Declare War on {defenderFaction.FactionName}?";
+            confirmLabel = isWalkIn ? "Declare War & Capture" : "Declare War & Fight";
+
+            if (standing >= CampaignDiplomacyStanding.NonAggression)
+            {
+                return $"WARNING: Breaks active {CampaignDiplomacyManager.GetStandingLabel(standing)} (Reputation penalty)!";
+            }
+
+            return "Standing: Neutral - Attacking will Declare War!";
         }
 
         private static Color GetFactionColor(CampaignFactionData faction, Color fallback)

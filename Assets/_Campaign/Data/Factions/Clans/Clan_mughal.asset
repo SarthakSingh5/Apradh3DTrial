@@ -17,3 +17,5 @@ MonoBehaviour:
   factionGroup: Mughal
   isPlayerControlled: 0
   factionColor: {r: 0.54, g: 0.2, b: 0.34, a: 1}
+  defaultAggressiveness: 70
+  defaultReliability: 10

@@ -39,6 +39,15 @@ namespace Apradh.Campaign
         private float _targetZoomDistance;
         private float _currentZoomDistance;
         private float _zoomVelocity;
+        private float _currentPitchAngle;
+        private float _targetPitchAngle;
+        private float _pitchVelocity;
+        private float _effectiveMaxZoom;
+
+        private bool _strategicMode;
+        private float _savedPitchAngle;
+        private float _savedZoomDistance;
+        private Vector3 _savedPivotPosition;
 
         private bool _isPointerTracking;
         private bool _isDragging;
@@ -69,6 +78,9 @@ namespace Apradh.Campaign
 
             _targetZoomDistance = Mathf.Clamp(defaultZoomDistance, minZoomDistance, maxZoomDistance);
             _currentZoomDistance = _targetZoomDistance;
+            _effectiveMaxZoom = maxZoomDistance;
+            _currentPitchAngle = pitchAngle;
+            _targetPitchAngle = pitchAngle;
 
             Vector3 startPos = new Vector3(transform.position.x, 0f, transform.position.z);
             _targetPivotPosition = ClampToBounds(startPos);
@@ -105,7 +117,50 @@ namespace Apradh.Campaign
                 ref _zoomVelocity,
                 zoomSmoothTime);
 
+            _currentPitchAngle = Mathf.SmoothDamp(
+                _currentPitchAngle,
+                _targetPitchAngle,
+                ref _pitchVelocity,
+                0.14f);
+
             ApplyCameraLocalTransform();
+        }
+
+        public void SetStrategicOverviewMode(bool enabled)
+        {
+            if (enabled == _strategicMode)
+            {
+                return;
+            }
+
+            if (enabled)
+            {
+                _savedPitchAngle = _targetPitchAngle;
+                _savedZoomDistance = _targetZoomDistance;
+                _savedPivotPosition = _targetPivotPosition;
+                _strategicMode = true;
+
+                float mapH = mapBounds != null ? mapBounds.MapSize.y : 200f;
+                float fovRad = (targetCamera != null ? targetCamera.fieldOfView : 60f) * Mathf.Deg2Rad;
+                float fitZoom = (mapH * 0.48f) / Mathf.Max(0.15f, Mathf.Tan(fovRad * 0.5f));
+                _effectiveMaxZoom = Mathf.Max(maxZoomDistance, fitZoom * 1.25f);
+                _targetPitchAngle = 89.5f;
+                _targetZoomDistance = Mathf.Clamp(fitZoom, minZoomDistance, _effectiveMaxZoom);
+
+                if (mapBounds != null)
+                {
+                    Vector3 c = mapBounds.transform.position;
+                    _targetPivotPosition = ClampToBounds(new Vector3(c.x, 0f, c.z - (mapH * 0.05f)));
+                }
+            }
+            else
+            {
+                _strategicMode = false;
+                _effectiveMaxZoom = maxZoomDistance;
+                _targetPitchAngle = _savedPitchAngle > 1f ? _savedPitchAngle : pitchAngle;
+                _targetZoomDistance = Mathf.Clamp(_savedZoomDistance, minZoomDistance, maxZoomDistance);
+                _targetPivotPosition = ClampToBounds(_savedPivotPosition);
+            }
         }
 
         /// <summary>
@@ -232,10 +287,11 @@ namespace Apradh.Campaign
 
             // Input System returns ±120 per wheel notch on Windows, or ±1 on some platforms.
             float normalizedScroll = Mathf.Abs(rawScroll) >= 20f ? rawScroll / 120f : rawScroll;
+            float zoomCap = Mathf.Max(maxZoomDistance, _effectiveMaxZoom);
             _targetZoomDistance = Mathf.Clamp(
                 _targetZoomDistance - (normalizedScroll * zoomStep),
                 minZoomDistance,
-                maxZoomDistance);
+                zoomCap);
         }
 
         private void ApplyCameraLocalTransform()
@@ -245,7 +301,7 @@ namespace Apradh.Campaign
                 return;
             }
 
-            Quaternion pitchRot = Quaternion.Euler(pitchAngle, 0f, 0f);
+            Quaternion pitchRot = Quaternion.Euler(_currentPitchAngle, 0f, 0f);
             targetCamera.transform.localRotation = pitchRot;
             targetCamera.transform.localPosition = pitchRot * new Vector3(0f, 0f, -_currentZoomDistance);
         }
@@ -253,7 +309,8 @@ namespace Apradh.Campaign
         private bool TryGetGroundPoint(Vector2 screenPos, out Vector3 worldPoint)
         {
             Ray ray = targetCamera.ScreenPointToRay(screenPos);
-            if (GroundPlane.Raycast(ray, out float enter) && enter > 0f && enter < 500f)
+            float maxEnter = Mathf.Max(2500f, _currentZoomDistance * 4f);
+            if (GroundPlane.Raycast(ray, out float enter) && enter > 0f && enter < maxEnter)
             {
                 worldPoint = ray.GetPoint(enter);
                 return true;

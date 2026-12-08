@@ -17,3 +17,5 @@ MonoBehaviour:
   factionGroup: Jutt
   isPlayerControlled: 0
   factionColor: {r: 0.18, g: 0.52, b: 0.62, a: 1}
+  defaultAggressiveness: 35
+  defaultReliability: 40

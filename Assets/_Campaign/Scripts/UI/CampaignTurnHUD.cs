@@ -40,6 +40,15 @@ namespace Apradh.Campaign
             }
         }
 
+        private void Start()
+        {
+            CampaignDiplomacyPanelUI.EnsureAttached(
+                transform,
+                turnManager,
+                factionRoster,
+                CampaignDiplomacyManager.EnsureInstance());
+        }
+
         private void OnEnable()
         {
             if (turnManager != null)
@@ -146,6 +155,14 @@ namespace Apradh.Campaign
             int cash = factionRoster.GetCash(playerFaction);
             int income = factionRoster.GetIncomePerTurn(playerFaction);
             cashText.text = $"Cash: Rs. {cash:N0}  (+Rs. {income:N0}/turn)";
+        }
+
+        public void SetEndTurnVisible(bool visible)
+        {
+            if (endTurnButton != null)
+            {
+                endTurnButton.gameObject.SetActive(visible);
+            }
         }
 
         private void HandleEndTurnClicked()

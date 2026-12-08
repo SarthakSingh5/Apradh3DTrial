@@ -11,9 +11,11 @@ namespace Apradh.Campaign
         [Header("Map Dimensions (World Units)")]
         [SerializeField] private Vector2 mapSize = new Vector2(100f, 100f);
         [SerializeField] private float edgePadding = 6f;
+        [SerializeField] private float movementRangeMultiplier = 1f;
 
         public Vector2 MapSize => mapSize;
         public float EdgePadding => edgePadding;
+        public float MovementRangeMultiplier => Mathf.Max(0.1f, movementRangeMultiplier);
 
         /// <summary>
         /// Clamps a world-space target position within the padded XZ bounds of the map plane.
@@ -46,6 +48,7 @@ namespace Apradh.Campaign
             mapSize.y = Mathf.Max(10f, mapSize.y);
             float maxPadding = Mathf.Min(mapSize.x, mapSize.y) * 0.45f;
             edgePadding = Mathf.Clamp(edgePadding, 0f, maxPadding);
+            movementRangeMultiplier = Mathf.Max(0.1f, movementRangeMultiplier);
         }
 
         private void OnDrawGizmosSelected()

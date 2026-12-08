@@ -22,6 +22,8 @@ namespace Apradh.Campaign
         [Header("Units (20-Card Capacity)")]
         [SerializeField] private CampaignUnitRoster unitRoster = new CampaignUnitRoster(CampaignUnitRoster.DefaultMaxCapacity);
 
+        private CampaignMapBounds _cachedMapBounds;
+
         public string SquadName
         {
             get
@@ -81,6 +83,21 @@ namespace Apradh.Campaign
             return true;
         }
 
+        public float GetMovementMultiplier()
+        {
+            if (!Application.isPlaying)
+            {
+                CampaignMapBounds bounds = FindFirstObjectByType<CampaignMapBounds>();
+                return bounds != null ? bounds.MovementRangeMultiplier : 1f;
+            }
+
+            if (_cachedMapBounds == null)
+            {
+                _cachedMapBounds = FindFirstObjectByType<CampaignMapBounds>();
+            }
+            return _cachedMapBounds != null ? _cachedMapBounds.MovementRangeMultiplier : 1f;
+        }
+
         public void ConsumeMovement(float distance)
         {
             if (distance <= 0f)
@@ -88,7 +105,8 @@ namespace Apradh.Campaign
                 return;
             }
 
-            unitRoster.ConsumeMovement(distance);
+            float mult = GetMovementMultiplier();
+            unitRoster.ConsumeMovement(distance / mult);
             RecalculateMovementBudget(true);
         }
 
@@ -105,18 +123,19 @@ namespace Apradh.Campaign
 
         public void RecalculateMovementBudget(bool notify)
         {
+            float mult = GetMovementMultiplier();
             float minMax = unitRoster.GetMinMaxMovementPoints();
             float minRem = unitRoster.GetMinRemainingMovement();
 
             if (minMax >= float.MaxValue * 0.5f)
             {
-                maxMovementRange = defaultFallbackMovement;
+                maxMovementRange = defaultFallbackMovement * mult;
                 remainingMovementRange = 0f;
             }
             else
             {
-                maxMovementRange = Mathf.Max(1f, minMax);
-                remainingMovementRange = Mathf.Clamp(minRem, 0f, maxMovementRange);
+                maxMovementRange = Mathf.Max(1f, minMax) * mult;
+                remainingMovementRange = Mathf.Clamp(minRem * mult, 0f, maxMovementRange);
             }
 
             if (notify)

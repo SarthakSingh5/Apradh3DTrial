@@ -17,3 +17,5 @@ MonoBehaviour:
   factionGroup: Rajput
   isPlayerControlled: 0
   factionColor: {r: 0.68, g: 0.22, b: 0.16, a: 1}
+  defaultAggressiveness: -15
+  defaultReliability: 80

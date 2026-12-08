@@ -22,6 +22,8 @@ namespace Apradh.Campaign
 
         [SerializeField] private CampaignBaseSelector selector;
         [SerializeField] private CampaignBaseRecruitmentController recruitmentController;
+        [SerializeField] private CampaignDiplomacyManager diplomacyManager;
+        [SerializeField] private CampaignTurnManager turnManager;
 
         private CampaignGangSquad _pendingAttacker;
         private CampaignSquadMovement _pendingMovement;
@@ -53,6 +55,16 @@ namespace Apradh.Campaign
             if (recruitmentController == null)
             {
                 recruitmentController = FindFirstObjectByType<CampaignBaseRecruitmentController>();
+            }
+
+            if (turnManager == null)
+            {
+                turnManager = FindFirstObjectByType<CampaignTurnManager>();
+            }
+
+            if (diplomacyManager == null)
+            {
+                diplomacyManager = CampaignDiplomacyManager.EnsureInstance();
             }
         }
 
@@ -236,6 +248,21 @@ namespace Apradh.Campaign
             CampaignUnitRoster defenderRoster = ActiveTargetBase != null
                 ? ActiveTargetBase.Garrison
                 : (ActiveTargetSquad != null ? ActiveTargetSquad.UnitRoster : null);
+
+            CampaignFactionData attackerFaction = ActiveAttacker.OwnerFaction;
+            CampaignFactionData defenderFaction = ActiveTargetBase != null
+                ? ActiveTargetBase.OwnerFaction
+                : (ActiveTargetSquad != null ? ActiveTargetSquad.OwnerFaction : null);
+
+            if (!IsAIDefenseMode && attackerFaction != null && defenderFaction != null && attackerFaction != defenderFaction)
+            {
+                if (diplomacyManager == null) diplomacyManager = CampaignDiplomacyManager.EnsureInstance();
+                if (diplomacyManager != null && !diplomacyManager.AreAtWar(attackerFaction, defenderFaction))
+                {
+                    int currentTurn = turnManager != null ? turnManager.CurrentTurn : 1;
+                    diplomacyManager.DeclareWar(attackerFaction, defenderFaction, currentTurn);
+                }
+            }
 
             string attackerLabel = ActiveAttacker.SquadName;
             string defenderLabel = ActiveTargetBase != null

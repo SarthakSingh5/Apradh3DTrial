@@ -17,3 +17,5 @@ MonoBehaviour:
   factionGroup: Ror
   isPlayerControlled: 1
   factionColor: {r: 0.16, g: 0.62, b: 0.46, a: 1}
+  defaultAggressiveness: -5
+  defaultReliability: 75

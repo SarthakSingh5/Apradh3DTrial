@@ -6,8 +6,8 @@ namespace Apradh.Campaign
 {
     /// <summary>
     /// Turn-based Utility AI controller for non-player factions.
-    /// Recruits units/generals in AI-owned bases, dispatches surplus field armies,
-    /// scores targets using real auto-resolve combat odds, and regroups outmatched squads.
+    /// Enforces diplomacy treaties (Neutral buildup vs active Wars), caps squad spam,
+    /// recruits in bases, handles AI-vs-AI and AI-vs-Player combat, and patrols borders in peacetime.
     /// </summary>
     public class CampaignAIController : MonoBehaviour
     {
@@ -16,7 +16,8 @@ namespace Apradh.Campaign
             None,
             Base,
             Squad,
-            ReinforceSquad
+            ReinforceSquad,
+            PatrolBase
         }
 
         private struct AIDecision
@@ -31,6 +32,8 @@ namespace Apradh.Campaign
         [SerializeField] private CampaignBaseRaidController raidController;
         [SerializeField] private CampaignFactionRoster factionRoster;
         [SerializeField] private CampaignBaseRecruitmentController recruitmentController;
+        [SerializeField] private CampaignDiplomacyManager diplomacyManager;
+        [SerializeField] private CampaignTurnManager turnManager;
 
         [Header("Recruitment & Spawning")]
         [SerializeField] private int maxRecruitsPerBasePerTurn = 2;
@@ -40,13 +43,20 @@ namespace Apradh.Campaign
         [SerializeField] private int minSpawnArmyPower = 30;
         [SerializeField] private int maxSpawnArmyUnits = 10;
 
+        [Header("Diplomacy & Pacing")]
+        [SerializeField] private int minTurnBeforeAIWar = 3;
+        [SerializeField] private int minPowerToDeclareWar = 75;
+        [SerializeField, Range(0f, 1f)] private float aiWarChancePerTurn = 0.22f;
+        [SerializeField] private int maxNewWarsAgainstPlayerPerTurn = 1;
+
         [Header("Power-Aware Utility Weights")]
         [SerializeField] private float threatDetectionRadius = 24f;
         [SerializeField] private float defendThreatScore = 120f;
         [SerializeField] private float captureNeutralScore = 95f;
-        [SerializeField] private float attackPlayerBaseScore = 82f;
-        [SerializeField] private float interceptPlayerSquadScore = 74f;
+        [SerializeField] private float attackEnemyBaseScore = 82f;
+        [SerializeField] private float interceptEnemySquadScore = 74f;
         [SerializeField] private float reinforceSquadBaseScore = 62f;
+        [SerializeField] private float patrolHomeBaseScore = 18f;
         [SerializeField] private float powerAdvantageWeight = 70f;
         [SerializeField] private float minDefendWinChance = 0.28f;
         [SerializeField] private float minAttackWinChance = 0.38f;
@@ -58,8 +68,9 @@ namespace Apradh.Campaign
         [SerializeField] private float postActionDelaySeconds = 0.2f;
 
         private readonly List<CampaignGangSquad> _aiSquads = new List<CampaignGangSquad>();
-        private readonly List<CampaignGangSquad> _playerSquads = new List<CampaignGangSquad>();
+        private readonly List<CampaignGangSquad> _allSquads = new List<CampaignGangSquad>();
         private readonly List<CampaignBaseNode> _bases = new List<CampaignBaseNode>();
+        private readonly List<CampaignFactionData> _aiFactions = new List<CampaignFactionData>();
         private readonly HashSet<CampaignBaseNode> _claimedBaseTargets = new HashSet<CampaignBaseNode>();
         private readonly List<CampaignUnitTypeData> _affordableBuffer = new List<CampaignUnitTypeData>();
         private readonly List<string> _splitSelectionBuffer = new List<string>();
@@ -67,22 +78,25 @@ namespace Apradh.Campaign
 
         private void Awake()
         {
-            if (raidController == null) raidController = FindFirstObjectByType<CampaignBaseRaidController>();
-            if (factionRoster == null) factionRoster = FindFirstObjectByType<CampaignFactionRoster>();
-            if (recruitmentController == null) recruitmentController = FindFirstObjectByType<CampaignBaseRecruitmentController>();
+            ResolveReferences();
         }
 
         public IEnumerator ExecuteAITurnsCoroutine()
         {
+            ResolveReferences();
+            diplomacyManager.RefreshKnownFactions();
+
             CollectMapEntities();
             ProcessAIRecruitmentAndSpawning();
+
+            int currentTurn = turnManager != null ? turnManager.CurrentTurn : 1;
+            yield return EvaluateAIDiplomacyCoroutine(currentTurn);
 
             if (_aiSquads.Count == 0)
             {
                 yield break;
             }
 
-            // Ensure AI squads begin their turn with full movement budget
             for (int i = 0; i < _aiSquads.Count; i++)
             {
                 if (_aiSquads[i] != null)
@@ -120,6 +134,10 @@ namespace Apradh.Campaign
                 {
                     yield return ExecuteSquadReinforce(aiSquad, decision.TargetSquad);
                 }
+                else if (decision.TargetType == DecisionTargetType.PatrolBase && decision.TargetBase != null)
+                {
+                    yield return ExecutePatrolNearBase(aiSquad, decision.TargetBase);
+                }
 
                 if (postActionDelaySeconds > 0f)
                 {
@@ -128,37 +146,51 @@ namespace Apradh.Campaign
             }
         }
 
+        private void ResolveReferences()
+        {
+            if (raidController == null) raidController = FindFirstObjectByType<CampaignBaseRaidController>();
+            if (factionRoster == null) factionRoster = FindFirstObjectByType<CampaignFactionRoster>();
+            if (recruitmentController == null) recruitmentController = FindFirstObjectByType<CampaignBaseRecruitmentController>();
+            if (turnManager == null) turnManager = FindFirstObjectByType<CampaignTurnManager>();
+            if (diplomacyManager == null) diplomacyManager = CampaignDiplomacyManager.EnsureInstance();
+        }
+
         private void CollectMapEntities()
         {
             _aiSquads.Clear();
-            _playerSquads.Clear();
+            _allSquads.Clear();
             _bases.Clear();
+            _aiFactions.Clear();
+
+            HashSet<CampaignFactionData> seenFactions = new HashSet<CampaignFactionData>();
 
             CampaignGangSquad[] squads = FindObjectsByType<CampaignGangSquad>(FindObjectsSortMode.None);
             for (int i = 0; i < squads.Length; i++)
             {
                 CampaignGangSquad squad = squads[i];
-                if (squad == null || squad.OwnerFaction == null)
-                {
-                    continue;
-                }
+                if (squad == null || squad.OwnerFaction == null) continue;
 
-                if (squad.CanPlayerControl)
-                {
-                    _playerSquads.Add(squad);
-                }
-                else
+                _allSquads.Add(squad);
+                if (!squad.CanPlayerControl)
                 {
                     _aiSquads.Add(squad);
+                    if (seenFactions.Add(squad.OwnerFaction))
+                    {
+                        _aiFactions.Add(squad.OwnerFaction);
+                    }
                 }
             }
 
             CampaignBaseNode[] bases = FindObjectsByType<CampaignBaseNode>(FindObjectsSortMode.None);
             for (int i = 0; i < bases.Length; i++)
             {
-                if (bases[i] != null)
+                CampaignBaseNode b = bases[i];
+                if (b == null) continue;
+
+                _bases.Add(b);
+                if (b.OwnerFaction != null && !b.IsPlayerOwned && seenFactions.Add(b.OwnerFaction))
                 {
-                    _bases.Add(bases[i]);
+                    _aiFactions.Add(b.OwnerFaction);
                 }
             }
         }
@@ -189,9 +221,245 @@ namespace Apradh.Campaign
             }
         }
 
+        private IEnumerator EvaluateAIDiplomacyCoroutine(int currentTurn)
+        {
+            if (diplomacyManager == null)
+            {
+                yield break;
+            }
+
+            int newWarsVsPlayer = 0;
+            int offersToPlayerThisTurn = 0;
+            CampaignFactionData player = factionRoster != null ? factionRoster.GetPlayerFaction() : null;
+            IReadOnlyList<CampaignFactionData> known = diplomacyManager.KnownFactions;
+
+            for (int i = 0; i < _aiFactions.Count; i++)
+            {
+                CampaignFactionData clan = _aiFactions[i];
+                if (clan == null || clan.IsPlayerControlled) continue;
+
+                int ownPower = diplomacyManager.GetFactionPower(clan);
+                int activeWars = diplomacyManager.CountActiveWars(clan);
+                int aggro = diplomacyManager.GetAggressiveness(clan);
+                float aggro01 = Mathf.InverseLerp(-100f, 100f, aggro);
+
+                // 1. Seek Peace with AI or Player enemies if losing after at least 3 turns of war
+                if (activeWars > 0)
+                {
+                    float surrenderThreshold = Mathf.Lerp(0.62f, 0.30f, aggro01);
+                    for (int j = 0; j < known.Count; j++)
+                    {
+                        CampaignFactionData enemy = known[j];
+                        if (enemy == null || enemy == clan || diplomacyManager.IsFactionEliminated(enemy)) continue;
+                        if (!diplomacyManager.AreAtWar(clan, enemy)) continue;
+
+                        int turnsAtWar = currentTurn - diplomacyManager.GetStandingTurn(clan, enemy);
+                        int enemyPower = diplomacyManager.GetFactionPower(enemy);
+                        if (turnsAtWar >= 3 && ownPower < enemyPower * surrenderThreshold)
+                        {
+                            if (enemy.IsPlayerControlled)
+                            {
+                                if (offersToPlayerThisTurn < 2)
+                                {
+                                    int sweetener = factionRoster != null && factionRoster.CanAfford(clan, 400) ? 200 : 0;
+                                    diplomacyManager.EnqueuePlayerEnvoy(new CampaignIncomingOffer
+                                    {
+                                        Sender = clan,
+                                        ProposedStanding = CampaignDiplomacyStanding.Neutral,
+                                        OfferCash = sweetener,
+                                        Headline = $"Peace Proposal: {clan.FactionName}",
+                                        SpeechLine = sweetener > 0
+                                            ? $"\"Enough blood has spilled. We offer Rs. {sweetener} for peace between our clans.\""
+                                            : "\"Let us end this war and return to peace.\""
+                                    });
+                                    offersToPlayerThisTurn++;
+                                }
+                            }
+                            else
+                            {
+                                diplomacyManager.MakePeace(clan, enemy, currentTurn);
+                                activeWars = diplomacyManager.CountActiveWars(clan);
+                            }
+                        }
+                    }
+                    continue;
+                }
+
+                // 2. AI <-> AI Treaties & Friendly AI -> Player Treaty Proposals
+                TryFormAITreaties(clan, player, aggro01, currentTurn, ref offersToPlayerThisTurn);
+
+                // 3. Keep opening turns peaceful so factions build up rather than dogpiling Turn 1
+                if (currentTurn < minTurnBeforeAIWar || ownPower < minPowerToDeclareWar)
+                {
+                    continue;
+                }
+
+                float effectiveWarChance = aiWarChancePerTurn * Mathf.Lerp(0.35f, 1.85f, aggro01);
+                if (Random.value > effectiveWarChance)
+                {
+                    continue;
+                }
+
+                // Pick the best Neutral bordering rival weighted by clan Aggressiveness
+                float requiredPowerEdge = Mathf.Lerp(1.38f, 0.92f, aggro01);
+                int maxRelationForWar = Mathf.RoundToInt(Mathf.Lerp(-5f, 22f, aggro01));
+                CampaignFactionData bestTarget = null;
+                float bestTargetScore = float.NegativeInfinity;
+
+                for (int j = 0; j < known.Count; j++)
+                {
+                    CampaignFactionData candidate = known[j];
+                    if (candidate == null || candidate == clan || diplomacyManager.IsFactionEliminated(candidate)) continue;
+                    if (diplomacyManager.GetStanding(clan, candidate) != CampaignDiplomacyStanding.Neutral) continue;
+                    if (candidate.IsPlayerControlled && newWarsVsPlayer >= maxNewWarsAgainstPlayerPerTurn) continue;
+                    if (!diplomacyManager.DoFactionsShareBorder(clan, candidate)) continue;
+
+                    int candidatePower = diplomacyManager.GetFactionPower(candidate);
+                    if (ownPower < candidatePower * requiredPowerEdge)
+                    {
+                        continue;
+                    }
+
+                    int relation = diplomacyManager.GetRelationScore(clan, candidate);
+                    if (relation > maxRelationForWar)
+                    {
+                        continue;
+                    }
+
+                    float powerRatio = ownPower / Mathf.Max(1f, candidatePower);
+                    float score = (powerRatio * 20f) - relation + (aggro * 0.15f);
+                    if (score > bestTargetScore)
+                    {
+                        bestTargetScore = score;
+                        bestTarget = candidate;
+                    }
+                }
+
+                if (bestTarget != null)
+                {
+                    diplomacyManager.DeclareWar(clan, bestTarget, currentTurn, true);
+                    if (bestTarget.IsPlayerControlled)
+                    {
+                        newWarsVsPlayer++;
+                        diplomacyManager.EnqueuePlayerEnvoy(new CampaignIncomingOffer
+                        {
+                            Sender = clan,
+                            IsWarDeclarationNotice = true,
+                            Headline = $"WAR DECLARED: {clan.FactionName}!",
+                            SpeechLine = $"\"{clan.FactionName} has declared war on you and marches on your borders!\""
+                        });
+                    }
+                }
+            }
+
+            yield return ProcessPendingPlayerEnvoysCoroutine(player, currentTurn);
+        }
+
+        private void TryFormAITreaties(
+            CampaignFactionData clan,
+            CampaignFactionData player,
+            float aggro01,
+            int currentTurn,
+            ref int offersToPlayerThisTurn)
+        {
+            float treatyRollChance = Mathf.Lerp(0.32f, 0.12f, aggro01);
+            if (Random.value > treatyRollChance) return;
+
+            IReadOnlyList<CampaignFactionData> known = diplomacyManager.KnownFactions;
+            for (int j = 0; j < known.Count; j++)
+            {
+                CampaignFactionData partner = known[j];
+                if (partner == null || partner == clan || diplomacyManager.IsFactionEliminated(partner)) continue;
+
+                CampaignDiplomacyStanding st = diplomacyManager.GetStanding(clan, partner);
+                if (st == CampaignDiplomacyStanding.War || st == CampaignDiplomacyStanding.MilitaryAlliance) continue;
+
+                int rel = diplomacyManager.GetRelationScore(clan, partner);
+                if (partner == player)
+                {
+                    if (currentTurn < 2 || offersToPlayerThisTurn >= 1) continue;
+
+                    if (st == CampaignDiplomacyStanding.Neutral && rel >= 12)
+                    {
+                        diplomacyManager.EnqueuePlayerEnvoy(new CampaignIncomingOffer
+                        {
+                            Sender = clan,
+                            ProposedStanding = CampaignDiplomacyStanding.NonAggression,
+                            Headline = $"Treaty Offer: {clan.FactionName}",
+                            SpeechLine = "\"Our borders need peace, not bloodshed. Shall we sign a Non-Aggression Pact?\""
+                        });
+                        offersToPlayerThisTurn++;
+                        return;
+                    }
+
+                    if (st == CampaignDiplomacyStanding.NonAggression && rel >= 30)
+                    {
+                        diplomacyManager.EnqueuePlayerEnvoy(new CampaignIncomingOffer
+                        {
+                            Sender = clan,
+                            ProposedStanding = CampaignDiplomacyStanding.DefensiveAlliance,
+                            Headline = $"Alliance Offer: {clan.FactionName}",
+                            SpeechLine = "\"We trust your word. Join us in a Defensive Alliance to protect each other!\""
+                        });
+                        offersToPlayerThisTurn++;
+                        return;
+                    }
+                    continue;
+                }
+
+                // AI <-> AI pact or alliance upgrade
+                if (st == CampaignDiplomacyStanding.Neutral && rel >= 10)
+                {
+                    CampaignTreatyProposalResult res = diplomacyManager.ProposeTreaty(clan, partner, CampaignDiplomacyStanding.NonAggression, currentTurn);
+                    if (res.Accepted) return;
+                }
+                else if (st == CampaignDiplomacyStanding.NonAggression && rel >= 28)
+                {
+                    CampaignTreatyProposalResult res = diplomacyManager.ProposeTreaty(clan, partner, CampaignDiplomacyStanding.DefensiveAlliance, currentTurn);
+                    if (res.Accepted) return;
+                }
+            }
+        }
+
+        private IEnumerator ProcessPendingPlayerEnvoysCoroutine(CampaignFactionData player, int currentTurn)
+        {
+            if (player == null || !diplomacyManager.HasPendingEnvoys)
+            {
+                yield break;
+            }
+
+            CampaignDiplomacyPanelUI diplomacyUI = FindFirstObjectByType<CampaignDiplomacyPanelUI>();
+            while (diplomacyManager.HasPendingEnvoys)
+            {
+                CampaignIncomingOffer envoy = diplomacyManager.DequeuePlayerEnvoy();
+                if (envoy == null || envoy.Sender == null) continue;
+
+                if (diplomacyUI == null)
+                {
+                    // Headless fallback if no UI is present
+                    diplomacyManager.ResolveIncomingOffer(player, envoy, factionRoster, false, currentTurn);
+                    continue;
+                }
+
+                bool resolved = false;
+                bool playerAccepted = false;
+                diplomacyUI.ShowIncomingEnvoyModal(envoy, accepted =>
+                {
+                    playerAccepted = accepted;
+                    resolved = true;
+                });
+
+                while (!resolved)
+                {
+                    yield return null;
+                }
+
+                diplomacyManager.ResolveIncomingOffer(player, envoy, factionRoster, playerAccepted, currentTurn);
+            }
+        }
+
         private void RecruitUnitsForBase(CampaignBaseNode baseNode)
         {
-            // Hire a Normal General if base has enough troops without a commander and spare treasury
             if (baseNode.Garrison.TotalUnitCount >= 4 &&
                 baseNode.Garrison.GetPrimaryGeneral() == null &&
                 factionRoster.GetCash(baseNode.OwnerFaction) >= factionRoster.HireNormalGeneralCost + 150)
@@ -207,12 +475,7 @@ namespace Apradh.Campaign
                 }
 
                 CampaignUnitTypeData pick = ChooseAffordableUnit(baseNode);
-                if (pick == null)
-                {
-                    break;
-                }
-
-                if (!recruitmentController.RecruitForFaction(baseNode, pick))
+                if (pick == null || !recruitmentController.RecruitForFaction(baseNode, pick))
                 {
                     break;
                 }
@@ -237,7 +500,6 @@ namespace Apradh.Campaign
                 return null;
             }
 
-            // Sort descending by CombatPower so AI favors stronger units when affordable
             _affordableBuffer.Sort((a, b) => b.CombatPower.CompareTo(a.CombatPower));
 
             if (_affordableBuffer.Count > 1 && Random.value < 0.25f)
@@ -250,7 +512,14 @@ namespace Apradh.Campaign
 
         private void TrySpawnSurplusFieldArmy(CampaignBaseNode baseNode)
         {
-            int reserveTarget = IsBaseThreatenedByPlayer(baseNode)
+            int ownedBases = CountOwnedBases(baseNode.OwnerFaction);
+            int maxRoaming = ownedBases <= 2 ? 1 : 2;
+            if (CountActiveSquads(baseNode.OwnerFaction) >= maxRoaming)
+            {
+                return;
+            }
+
+            int reserveTarget = IsBaseThreatenedByEnemy(baseNode)
                 ? minThreatenedBaseReserveUnits
                 : minBaseReserveUnits;
 
@@ -277,7 +546,6 @@ namespace Apradh.Campaign
                 return;
             }
 
-            // Put Generals first (max 1 General per split if available), then highest-power units
             _surplusSortBuffer.Sort((a, b) =>
             {
                 if (a.isGeneral != b.isGeneral)
@@ -307,21 +575,59 @@ namespace Apradh.Campaign
                 spawnedSquad != null)
             {
                 _aiSquads.Add(spawnedSquad);
+                _allSquads.Add(spawnedSquad);
             }
         }
 
-        private bool IsBaseThreatenedByPlayer(CampaignBaseNode baseNode)
+        private int CountOwnedBases(CampaignFactionData faction)
+        {
+            int count = 0;
+            for (int i = 0; i < _bases.Count; i++)
+            {
+                if (_bases[i] != null && _bases[i].OwnerFaction == faction) count++;
+            }
+            return count;
+        }
+
+        private int CountActiveSquads(CampaignFactionData faction)
+        {
+            int count = 0;
+            for (int i = 0; i < _aiSquads.Count; i++)
+            {
+                if (_aiSquads[i] != null && _aiSquads[i].OwnerFaction == faction) count++;
+            }
+            return count;
+        }
+
+        private bool IsBaseThreatenedByEnemy(CampaignBaseNode baseNode)
         {
             Vector3 basePos = baseNode.GroundPosition;
-            for (int p = 0; p < _playerSquads.Count; p++)
+            for (int s = 0; s < _allSquads.Count; s++)
             {
-                if (_playerSquads[p] != null &&
-                    Vector3.Distance(_playerSquads[p].GroundPosition, basePos) <= threatDetectionRadius)
+                CampaignGangSquad other = _allSquads[s];
+                if (other != null &&
+                    IsHostileTarget(baseNode.OwnerFaction, other.OwnerFaction) &&
+                    Vector3.Distance(other.GroundPosition, basePos) <= threatDetectionRadius)
                 {
                     return true;
                 }
             }
             return false;
+        }
+
+        private bool IsHostileTarget(CampaignFactionData attackerFaction, CampaignFactionData targetFaction)
+        {
+            if (attackerFaction == null || attackerFaction == targetFaction)
+            {
+                return false;
+            }
+
+            if (targetFaction == null)
+            {
+                return true; // Unclaimed bases are always open
+            }
+
+            return diplomacyManager == null || diplomacyManager.AreAtWar(attackerFaction, targetFaction);
         }
 
         private AIDecision EvaluateBestDecision(CampaignGangSquad aiSquad)
@@ -330,7 +636,7 @@ namespace Apradh.Campaign
             Vector3 aiPos = aiSquad.GroundPosition;
             CampaignFactionData aiFaction = aiSquad.OwnerFaction;
 
-            // 1. Defend friendly bases threatened by nearby player squads (if fight isn't hopeless)
+            // 1. Defend friendly bases threatened by hostile squads (strictly At War)
             for (int b = 0; b < _bases.Count; b++)
             {
                 CampaignBaseNode friendlyBase = _bases[b];
@@ -339,49 +645,49 @@ namespace Apradh.Campaign
                     continue;
                 }
 
-                for (int p = 0; p < _playerSquads.Count; p++)
+                for (int s = 0; s < _allSquads.Count; s++)
                 {
-                    CampaignGangSquad playerSquad = _playerSquads[p];
-                    if (playerSquad == null)
+                    CampaignGangSquad enemySquad = _allSquads[s];
+                    if (enemySquad == null || !IsHostileTarget(aiFaction, enemySquad.OwnerFaction))
                     {
                         continue;
                     }
 
-                    float distPlayerToBase = Vector3.Distance(playerSquad.GroundPosition, friendlyBase.GroundPosition);
-                    if (distPlayerToBase > threatDetectionRadius)
+                    float distEnemyToBase = Vector3.Distance(enemySquad.GroundPosition, friendlyBase.GroundPosition);
+                    if (distEnemyToBase > threatDetectionRadius)
                     {
                         continue;
                     }
 
-                    float winChance = CampaignCombatResolver.CalculateOdds(aiSquad.UnitRoster, playerSquad.UnitRoster).AttackerWinChance;
+                    float winChance = CampaignCombatResolver.CalculateOdds(aiSquad.UnitRoster, enemySquad.UnitRoster).AttackerWinChance;
                     if (winChance < minDefendWinChance)
                     {
                         continue;
                     }
 
-                    float distAIToPlayer = Vector3.Distance(aiPos, playerSquad.GroundPosition);
+                    float distAIToEnemy = Vector3.Distance(aiPos, enemySquad.GroundPosition);
                     float score = defendThreatScore
                         + ((winChance - 0.5f) * powerAdvantageWeight)
-                        - (distAIToPlayer * 1.15f)
-                        - (distPlayerToBase * 0.8f);
+                        - (distAIToEnemy * 1.15f)
+                        - (distEnemyToBase * 0.8f);
 
                     if (score > best.Score)
                     {
                         best = new AIDecision
                         {
                             TargetType = DecisionTargetType.Squad,
-                            TargetSquad = playerSquad,
+                            TargetSquad = enemySquad,
                             Score = score
                         };
                     }
                 }
             }
 
-            // 2. Capture Independent bases or Attack Player bases when odds are viable
+            // 2. Attack hostile or unclaimed bases when odds are viable
             for (int b = 0; b < _bases.Count; b++)
             {
                 CampaignBaseNode candidateBase = _bases[b];
-                if (candidateBase == null || candidateBase.OwnerFaction == aiFaction)
+                if (candidateBase == null || !IsHostileTarget(aiFaction, candidateBase.OwnerFaction))
                 {
                     continue;
                 }
@@ -392,9 +698,9 @@ namespace Apradh.Campaign
                     continue;
                 }
 
-                bool isPlayerBase = candidateBase.OwnerFaction != null && candidateBase.OwnerFaction.IsPlayerControlled;
+                bool isOwnedEnemy = candidateBase.OwnerFaction != null;
                 float dist = Vector3.Distance(aiPos, candidateBase.GroundPosition);
-                float baseWeight = isPlayerBase ? attackPlayerBaseScore : captureNeutralScore;
+                float baseWeight = isOwnedEnemy ? attackEnemyBaseScore : captureNeutralScore;
                 float powerBonus = odds.IsWalkIn ? powerAdvantageWeight * 0.35f : (odds.AttackerWinChance - 0.5f) * powerAdvantageWeight;
                 float score = baseWeight + powerBonus - (dist * 1.05f);
 
@@ -414,29 +720,29 @@ namespace Apradh.Campaign
                 }
             }
 
-            // 3. Intercept roaming player squads when odds favor it
-            for (int p = 0; p < _playerSquads.Count; p++)
+            // 3. Intercept roaming enemy squads (strictly At War)
+            for (int s = 0; s < _allSquads.Count; s++)
             {
-                CampaignGangSquad playerSquad = _playerSquads[p];
-                if (playerSquad == null)
+                CampaignGangSquad enemySquad = _allSquads[s];
+                if (enemySquad == null || !IsHostileTarget(aiFaction, enemySquad.OwnerFaction))
                 {
                     continue;
                 }
 
-                float winChance = CampaignCombatResolver.CalculateOdds(aiSquad.UnitRoster, playerSquad.UnitRoster).AttackerWinChance;
+                float winChance = CampaignCombatResolver.CalculateOdds(aiSquad.UnitRoster, enemySquad.UnitRoster).AttackerWinChance;
                 if (winChance < minInterceptWinChance)
                 {
                     continue;
                 }
 
-                float dist = Vector3.Distance(aiPos, playerSquad.GroundPosition);
-                float score = interceptPlayerSquadScore + ((winChance - 0.5f) * powerAdvantageWeight) - dist;
+                float dist = Vector3.Distance(aiPos, enemySquad.GroundPosition);
+                float score = interceptEnemySquadScore + ((winChance - 0.5f) * powerAdvantageWeight) - dist;
                 if (score > best.Score)
                 {
                     best = new AIDecision
                     {
                         TargetType = DecisionTargetType.Squad,
-                        TargetSquad = playerSquad,
+                        TargetSquad = enemySquad,
                         Score = score
                     };
                 }
@@ -470,6 +776,34 @@ namespace Apradh.Campaign
                             Score = score
                         };
                     }
+                }
+            }
+
+            // 5. Peacetime hold / return near nearest friendly base if wandering far
+            if (best.TargetType == DecisionTargetType.None)
+            {
+                CampaignBaseNode nearestHome = null;
+                float nearestDist = float.MaxValue;
+                for (int b = 0; b < _bases.Count; b++)
+                {
+                    CampaignBaseNode home = _bases[b];
+                    if (home == null || home.OwnerFaction != aiFaction) continue;
+                    float dist = Vector3.Distance(aiPos, home.GroundPosition);
+                    if (dist < nearestDist)
+                    {
+                        nearestDist = dist;
+                        nearestHome = home;
+                    }
+                }
+
+                if (nearestHome != null && nearestDist > 16f)
+                {
+                    best = new AIDecision
+                    {
+                        TargetType = DecisionTargetType.PatrolBase,
+                        TargetBase = nearestHome,
+                        Score = patrolHomeBaseScore
+                    };
                 }
             }
 
@@ -507,14 +841,7 @@ namespace Apradh.Campaign
                         targetBase.Garrison.Clear();
                         targetBase.SetOwnerFaction(aiSquad.OwnerFaction);
                         targetBase.NotifyGarrisonChanged();
-                        if (aiSquad.UnitRoster.TotalUnitCount <= 0)
-                        {
-                            Destroy(aiSquad.gameObject);
-                        }
-                        else
-                        {
-                            aiSquad.NotifyRosterChanged();
-                        }
+                        RefreshOrDestroyAISquad(aiSquad);
                     }
                     else
                     {
@@ -536,7 +863,7 @@ namespace Apradh.Campaign
             }
         }
 
-        private IEnumerator ExecuteSquadIntercept(CampaignGangSquad aiSquad, CampaignGangSquad playerSquad)
+        private IEnumerator ExecuteSquadIntercept(CampaignGangSquad aiSquad, CampaignGangSquad targetSquad)
         {
             CampaignSquadMovement movement = aiSquad.GetComponent<CampaignSquadMovement>();
             if (movement == null)
@@ -544,21 +871,38 @@ namespace Apradh.Campaign
                 yield break;
             }
 
-            if (!movement.IsWithinClashRange(playerSquad))
+            if (!movement.IsWithinClashRange(targetSquad))
             {
-                Vector3 approach = movement.GetSquadApproachPoint(playerSquad);
+                Vector3 approach = movement.GetSquadApproachPoint(targetSquad);
                 movement.MoveTo(approach);
                 yield return WaitForSquadMovement(movement);
             }
 
-            if (aiSquad == null || playerSquad == null || !movement.IsWithinClashRange(playerSquad))
+            if (aiSquad == null || targetSquad == null || !movement.IsWithinClashRange(targetSquad))
             {
+                yield break;
+            }
+
+            // AI-vs-AI clash resolves automatically without interrupting the player with a modal
+            if (!targetSquad.CanPlayerControl)
+            {
+                CampaignBattleResult result = CampaignCombatResolver.ResolveAutoCombat(aiSquad.UnitRoster, targetSquad.UnitRoster);
+                if (result.AttackerWon)
+                {
+                    Destroy(targetSquad.gameObject);
+                    RefreshOrDestroyAISquad(aiSquad);
+                }
+                else
+                {
+                    Destroy(aiSquad.gameObject);
+                    RefreshOrDestroyAISquad(targetSquad);
+                }
                 yield break;
             }
 
             if (raidController != null)
             {
-                raidController.TriggerAIDefensePrompt(aiSquad, null, playerSquad);
+                raidController.TriggerAIDefensePrompt(aiSquad, null, targetSquad);
                 yield return new WaitWhile(() => raidController.IsRaidPromptOpen);
             }
         }
@@ -589,6 +933,35 @@ namespace Apradh.Campaign
             }
 
             recruitmentController.MergeSquadIntoSquad(aiSquad, allySquad, null);
+        }
+
+        private IEnumerator ExecutePatrolNearBase(CampaignGangSquad aiSquad, CampaignBaseNode homeBase)
+        {
+            CampaignSquadMovement movement = aiSquad.GetComponent<CampaignSquadMovement>();
+            if (movement == null || homeBase == null)
+            {
+                yield break;
+            }
+
+            Vector3 guardPoint = movement.GetBaseApproachPoint(homeBase);
+            movement.MoveTo(guardPoint);
+            yield return WaitForSquadMovement(movement);
+        }
+
+        private static void RefreshOrDestroyAISquad(CampaignGangSquad squad)
+        {
+            if (squad == null)
+            {
+                return;
+            }
+
+            if (squad.UnitRoster.TotalUnitCount <= 0)
+            {
+                Destroy(squad.gameObject);
+                return;
+            }
+
+            squad.NotifyRosterChanged();
         }
 
         private IEnumerator WaitForSquadMovement(CampaignSquadMovement movement)

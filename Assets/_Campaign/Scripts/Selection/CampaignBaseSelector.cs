@@ -196,6 +196,12 @@ namespace Apradh.Campaign
                 return;
             }
 
+            CampaignDiplomacyPanelUI diplomacyUI = FindFirstObjectByType<CampaignDiplomacyPanelUI>();
+            if (diplomacyUI != null && diplomacyUI.IsOpen)
+            {
+                return;
+            }
+
             Vector2 screenPos = mouse.position.ReadValue();
             if (TryExecuteSelectedCardsSplitOrder(screenPos))
             {
@@ -247,6 +253,32 @@ namespace Apradh.Campaign
 
         private void HandleTap(Vector2 screenPosition)
         {
+            // If Diplomacy Mode is active, clicking ANY territory on the map selects the controlling clan.
+            CampaignDiplomacyPanelUI diplomacyUI = FindFirstObjectByType<CampaignDiplomacyPanelUI>();
+            if (diplomacyUI != null && diplomacyUI.IsOpen)
+            {
+                if (TryGetGroundPoint(screenPosition, out Vector3 groundClick))
+                {
+                    CampaignDiplomacyMapOverlay overlay = CampaignDiplomacyMapOverlay.EnsureInstance();
+                    if (overlay != null && overlay.TryGetFactionAtWorldPoint(groundClick, out CampaignFactionData territoryOwner))
+                    {
+                        diplomacyUI.SelectFaction(territoryOwner);
+                        return;
+                    }
+                }
+
+                Ray dipRay = targetCamera.ScreenPointToRay(screenPosition);
+                if (Physics.Raycast(dipRay, out RaycastHit dipHit, Mathf.Max(maxRayDistance, 2500f), selectionLayerMask, QueryTriggerInteraction.Ignore))
+                {
+                    CampaignBaseNode clickedBase = dipHit.collider.GetComponentInParent<CampaignBaseNode>();
+                    if (clickedBase != null && clickedBase.OwnerFaction != null)
+                    {
+                        diplomacyUI.SelectFaction(clickedBase.OwnerFaction);
+                    }
+                }
+                return;
+            }
+
             // Priority 1: If player long-press selected unit cards in BasePanel or SquadPanel,
             // tapping anywhere on the map splits and marches/merges ONLY those selected cards.
             if (TryExecuteSelectedCardsSplitOrder(screenPosition))
@@ -463,7 +495,8 @@ namespace Apradh.Campaign
         private bool TryGetGroundPoint(Vector2 screenPosition, out Vector3 worldPoint)
         {
             Ray ray = targetCamera.ScreenPointToRay(screenPosition);
-            if (GroundPlane.Raycast(ray, out float enter) && enter > 0f && enter < maxRayDistance)
+            float maxDist = Mathf.Max(maxRayDistance, 2500f);
+            if (GroundPlane.Raycast(ray, out float enter) && enter > 0f && enter < maxDist)
             {
                 worldPoint = ray.GetPoint(enter);
                 worldPoint.y = 0f;
@@ -533,7 +566,9 @@ namespace Apradh.Campaign
                 return;
             }
 
-            float minMove = basePanelUI.GetSelectedCardsMinMovement();
+            CampaignMapBounds bounds = FindFirstObjectByType<CampaignMapBounds>();
+            float moveMult = bounds != null ? bounds.MovementRangeMultiplier : 1f;
+            float minMove = basePanelUI.GetSelectedCardsMinMovement() * moveMult;
             if (minMove <= 0.25f)
             {
                 if (_basePreviewRangeRing != null)

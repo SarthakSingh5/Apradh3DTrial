@@ -17,11 +17,17 @@ namespace Apradh.Campaign
         [Header("Visuals")]
         [SerializeField] private Color factionColor = Color.white;
 
+        [Header("Diplomatic Personality (-100 to 100)")]
+        [SerializeField, Range(-100, 100)] private int defaultAggressiveness = 0;
+        [SerializeField, Range(-100, 100)] private int defaultReliability = 70;
+
         public string FactionId => factionId;
         public string FactionName => factionName;
         public string FactionGroup => string.IsNullOrEmpty(factionGroup) ? factionName : factionGroup;
         public bool IsPlayerControlled => isPlayerControlled;
         public Color FactionColor => factionColor;
+        public int DefaultAggressiveness => defaultAggressiveness;
+        public int DefaultReliability => defaultReliability;
     }
 }
 

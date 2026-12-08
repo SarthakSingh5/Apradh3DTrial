@@ -117,11 +117,35 @@ COMPLETED FEATURES
 [Feature 14] 8-State Regional Map & 13-Clan Continuous Random District Generator (Mirzapur Theme)
 - Scripts:
   * Scripts/Map/CampaignStateZone.cs — State/Province container (India & Pakistan placeholder regions, State Name, District list).
-  * Updated CampaignFactionData.cs (factionGroup identity), CampaignBaseNode.cs (StateZone + DistrictName), and CampaignBasePanelUI.cs (shows State & Country in BasePanel header).
+  * Updated CampaignFactionData.cs (factionGroup identity), CampaignBaseNode.cs (StateZone + DistrictName), CampaignMapBounds.cs (movementRangeMultiplier for large-scale maps), CampaignGangSquad.cs / CampaignSquadPanelUI.cs / CampaignBaseSelector.cs (scaled movement & preview rings), and CampaignBasePanelUI.cs (shows State & Country in BasePanel header).
 - Editor Tools:
-  * Editor/CampaignMirzapurMapTextureBuilder.cs — Generates a warm ochre/terracotta parchment texture (Textures/T_CampaignRegionalMap.png) with domain-warped squiggly Voronoi district borders, state borders, international border, rivers, and charred vignette edges.
-  * Editor/CampaignRegionalMapGenerator.cs ("Apradh > Campaign > Regional Map Generator") — Window with Seed, Randomize, Player Default Clan dropdown (defaults to Ror), and Dense toggle; builds playable Scenes/CampaignRegionalMap.unity with 13 Clan assets (100% continuous clan territories), randomized spaced districts, flat map labels, starting squads, and full 20-card UI.
+  * Editor/CampaignMirzapurMapTextureBuilder.cs — Generates a 2560x2240 warm parchment texture (Textures/T_CampaignRegionalMap.png) with real-world state polygons, dark-shaded muted outer territory + drop-shadow, bold black outer state rim, seamless indigo-gold state borders, sepia district Voronoi lines, and metallic barbed-wire India-Pakistan border.
+  * Editor/CampaignRegionalMapGenerator.cs ("Apradh > Campaign > Regional Map Generator") — Window with Seed, Randomize, Player Default Clan dropdown (defaults to Ror), Map World Scale slider (defaults to 4.0x = 1040x920 Total War scale), and Dense toggle; builds playable Scenes/CampaignRegionalMap.unity with 13 Clan assets (100% continuous clan territories), randomized spaced districts, flat map labels, starting squads, and full 20-card UI.
+
+[Feature 15 - Step 1] Core Diplomacy, AI Buildup Restraint & War Confirmation
+- Runtime Scripts:
+  * Scripts/Diplomacy/CampaignDiplomacyManager.cs — Pairwise Diplomatic Standing (War / Neutral / NonAggression / Alliance) tracked separately from -100..+100 Relation Score & itemized factors (with OnCollectExtraRelationFactors hook), plus DeclareWar (betrayal penalties), MakePeace, SetStanding, border contact & faction power helpers, and EnsureInstance() lazy fallback.
+  * Updated Scripts/AI/CampaignAIController.cs — Integrated diplomacy treaties & Turn 1-2 peaceful buildup (minTurnBeforeAIWar = 3), squad caps (1 if <=2 bases, 2 if larger), selective AI-vs-AI & AI-vs-player war declarations on bordering rivals with power advantage, peacetime base patrolling, peace offers when losing badly, and AI-vs-AI auto-combat resolution.
+  * Updated Scripts/Combat/CampaignBaseRaidController.cs & Scripts/UI/CampaignBaseRaidPanelUI.cs — Player attacking a non-war faction shows a "Declare War on <Faction>?" confirmation (plus treaty-break warning for NonAggression/Alliance) and calls DeclareWar before battle.
+- Editor Wiring:
+  * Updated Editor/CampaignRegionalMapGenerator.cs — Creates CampaignDiplomacyManager (scaled borderContactDistance) and wires diplomacyManager & turnManager into RaidController and AIController.
+
+[Feature 15 - Step 2] Diplomacy HUD Button, Rome II Side Cards & Known Clans / Negotiate Flow
+- Runtime Scripts:
+  * Scripts/UI/CampaignDiplomacyPanelUI.cs — Rome II layout with clean Left (Your Clan) and Right (Selected Clan) side cards showing only emblem/name and 4 concise diplomatic tie rows (Non-Aggression Pacts, Defensive Allies, Military Allies, At War), paired with a bottom-center box swapping between KNOWN CLANS (scrollable table + Negotiate + X Close) and the DIPLOMACY Negotiation Actions panel (Attitude Factors + Peace / Pact / Defensive Alliance / Military Alliance / Gift / Break Treaty / Declare War).
+  * Updated Scripts/Diplomacy/CampaignDiplomacyManager.cs — Gabriel-graph neighbor border detection (`DoFactionsShareBorder`), varied initial relation factors (`Cross-Border Rivalry`, `Shared State Turf Rivalry`, `Clan History`), `DefensiveAlliance` & `MilitaryAlliance` standings, `BreakTreaty`, treaty proposal evaluation (`EvaluateProposal`, `ProposeTreaty`, `SendGift`), and fixed `MakePeace`.
+  * Updated Scripts/Factions/CampaignFactionRoster.cs — Added AddCash helper for diplomatic gifts.
+  * Updated Scripts/Selection/CampaignBaseSelector.cs — Clicking map bases/squads while Diplomacy Mode is open selects the owner clan directly without triggering raids/movement.
+  * Updated Scripts/UI/CampaignTurnHUD.cs & Editor/CampaignRegionalMapGenerator.cs — Auto-attaches/bakes the Diplomacy HUD & 3-panel layout and toggles End Turn button visibility when entering Diplomacy Mode.
+
+[Feature 15 - Step 3] Total War: Rome II Flat Strategic Relation Map Overlay
+- Runtime Scripts:
+  * Scripts/Diplomacy/CampaignDiplomacyMapOverlay.cs — Renders a flat Voronoi territory overlay over the open parchment map (translucent White for the viewed/selected clan, Green -> Yellow -> Red continuous Relation gradient for all other clans, crisp frontier borders), temporarily hides 3D base blocks/flags/rings/district labels and 3D squads while Diplomacy is open, and provides TryGetFactionAtWorldPoint(...) + TryGetFactionCentroid(...) for clicking anywhere inside a territory.
+  * Updated Scripts/Camera/CampaignCameraController.cs — Added SetStrategicOverviewMode(...) tilting smoothly to a flat 89.5 deg top-down map overview while Diplomacy is open and restoring normal 3D pitch/zoom/pivot on exit (plus raised ground-ray distance cap).
+  * Updated Scripts/Selection/CampaignBaseSelector.cs — Clicking anywhere inside a clan's Voronoi territory on the flat map selects that controlling clan cleanly in Diplomacy Mode.
+  * Updated Scripts/UI/CampaignDiplomacyPanelUI.cs, Scripts/UI/CampaignDiplomacyFaceIcons.cs & Scripts/UI/CampaignDiplomacyTooltipUI.cs — White legend swatch, flat Rome II clan nameplate pills, full-fit Known Clans rows (Emblem + Clan Name + active-only treaty pill + 5 distinct 32x32 Rome II attitude face sprites), Yellow vs. Red Balance of Power bar, Player Reliability ("Steadfast"), AI "Aggressiveness / Reliability" ("Cautious / Loyal"), hybrid Hover/Tap tooltips, Speech Bubble greetings, and a full Rome II 3-column DIPLOMACY Negotiation Desk (Your Offers | Your Demands | Treaties) with context-sensitive "Add Offer / Demand" menu & Payments stepper.
+  * Updated Scripts/Factions/CampaignFactionData.cs, Scripts/Diplomacy/CampaignDiplomacyManager.cs, Scripts/AI/CampaignAIController.cs & Editor/CampaignRegionalMapGenerator.cs — Unified all three -100..+100 metrics onto 5 symmetrical tiers, added multi-clause CampaignDiplomacyOffer evaluation & execution, AI <-> AI treaties (Non-Aggression & Defensive Alliance), AI -> Player mid-turn offers & war notices that pause the AI turn until resolved in an IncomingEnvoyModal, and Defensive/Military Call-to-Arms (plus optional Call Mil. Allies toggle when declaring war).
 
 PLANNED NEXT FEATURES (DISCUSSED, NOT YET BUILT)
 -----------------------------------------------
-- Future: Regional Base Fronts & Rackets, Heat/Fear/Honor & Syndicate Council Politics, Battle Scene Bridge, Mobile Touch Optimization.
+- Next: Heat/Fear/Honor & Syndicate Council Politics, Regional Base Fronts & Rackets, Battle Scene Bridge, Mobile Touch Optimization.

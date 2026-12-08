@@ -17,3 +17,5 @@ MonoBehaviour:
   factionGroup: Jatt
   isPlayerControlled: 0
   factionColor: {r: 0.22, g: 0.58, b: 0.28, a: 1}
+  defaultAggressiveness: 30
+  defaultReliability: 65

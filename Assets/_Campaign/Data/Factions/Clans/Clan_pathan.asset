@@ -17,3 +17,5 @@ MonoBehaviour:
   factionGroup: Pathan
   isPlayerControlled: 0
   factionColor: {r: 0.36, g: 0.46, b: 0.24, a: 1}
+  defaultAggressiveness: 85
+  defaultReliability: -10

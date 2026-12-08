@@ -17,3 +17,5 @@ MonoBehaviour:
   factionGroup: Khatri
   isPlayerControlled: 0
   factionColor: {r: 0.22, g: 0.45, b: 0.75, a: 1}
+  defaultAggressiveness: -40
+  defaultReliability: 68

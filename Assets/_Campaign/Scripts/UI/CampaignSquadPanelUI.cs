@@ -133,7 +133,7 @@ namespace Apradh.Campaign
             if (isPlayer && _multiSelect.IsActive)
             {
                 _multiSelect.CopySelectedIds(_selectedIdsBuffer);
-                displayMove = roster.GetMinRemainingMovementForSelection(_selectedIdsBuffer);
+                displayMove = roster.GetMinRemainingMovementForSelection(_selectedIdsBuffer) * _currentSquad.GetMovementMultiplier();
             }
 
             if (statsSummaryText != null)

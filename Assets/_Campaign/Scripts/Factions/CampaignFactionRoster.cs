@@ -110,6 +110,18 @@ namespace Apradh.Campaign
             return true;
         }
 
+        public void AddCash(CampaignFactionData faction, int amount)
+        {
+            FactionState state = FindState(faction);
+            if (state == null || amount <= 0)
+            {
+                return;
+            }
+
+            state.cash += amount;
+            OnRosterChanged?.Invoke();
+        }
+
         public void CollectTurnIncome()
         {
             CampaignBaseNode[] bases = FindObjectsByType<CampaignBaseNode>(FindObjectsSortMode.None);

@@ -1,3 +1,4 @@
+using TMPro;
 using UnityEngine;
 
 namespace Apradh.Campaign
@@ -24,6 +25,12 @@ namespace Apradh.Campaign
         [SerializeField] private int ringSegments = 40;
 
         private MaterialPropertyBlock _propertyBlock;
+        private TextMeshPro _districtLabel;
+        private Color _originalLabelColor = new Color(0.14f, 0.09f, 0.06f, 0.94f);
+        private bool _capturedLabelColor;
+        private bool _diplomaticOverrideActive;
+        private Color _diplomaticRingColor;
+        private bool _diplomaticWarHighlight;
 
         private void Awake()
         {
@@ -78,7 +85,42 @@ namespace Apradh.Campaign
                 : UnclaimedColor;
 
             UpdateFlagColor(factionColor);
-            UpdateGroundRing(factionColor);
+            UpdateGroundRing(_diplomaticOverrideActive ? _diplomaticRingColor : factionColor);
+            UpdateDistrictLabelTint();
+        }
+
+        public void SetDiplomaticOverride(bool active, Color ringColor, bool highlightWarLabel)
+        {
+            _diplomaticOverrideActive = active;
+            _diplomaticRingColor = ringColor;
+            _diplomaticWarHighlight = active && highlightWarLabel;
+            RefreshVisual();
+        }
+
+        private void UpdateDistrictLabelTint()
+        {
+            if (_districtLabel == null)
+            {
+                Transform lbl = transform.Find("DistrictLabel");
+                if (lbl != null)
+                {
+                    _districtLabel = lbl.GetComponent<TextMeshPro>();
+                    if (_districtLabel != null && !_capturedLabelColor)
+                    {
+                        _originalLabelColor = _districtLabel.color;
+                        _capturedLabelColor = true;
+                    }
+                }
+            }
+
+            if (_districtLabel == null)
+            {
+                return;
+            }
+
+            _districtLabel.color = _diplomaticWarHighlight
+                ? new Color(0.95f, 0.20f, 0.18f, 1f)
+                : _originalLabelColor;
         }
 
         private void HandleOwnerChanged(CampaignFactionData _)

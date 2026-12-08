@@ -17,3 +17,5 @@ MonoBehaviour:
   factionGroup: Gurjar
   isPlayerControlled: 0
   factionColor: {r: 0.74, g: 0.2, b: 0.28, a: 1}
+  defaultAggressiveness: 60
+  defaultReliability: 35
