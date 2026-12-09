@@ -548,7 +548,6 @@ public class AiCoverMovement : MonoBehaviour
             if (bestSpline != null)
             {
                 bool isNewCover = (currentCover != bestSpline);
-                float distToSafePoint = Vector3.Distance(dog.npc.transform.position, bestSafePoint);
 
                 // --- NEW: RELEASE OLD COVER ---
                 if (isNewCover && currentCover != null && currentCover.Occupant == dog.gameObject)
@@ -557,11 +556,16 @@ public class AiCoverMovement : MonoBehaviour
                 }
 
                 currentCover = bestSpline;
-                
+
                 // --- NEW: CLAIM NEW COVER ---
                 currentCover.Occupant = dog.gameObject; // Lock it down!
 
-                safeHidePosition = bestSafePoint;
+                if (isNewCover)
+                {
+                    safeHidePosition = bestSafePoint;
+                }
+
+                float distToSafePoint = Vector3.Distance(dog.npc.transform.position, safeHidePosition);
                 failedToFindCover = false;
 
                 if (isNewCover || distToSafePoint > 2.0f)
@@ -666,29 +670,42 @@ public class AiCoverMovement : MonoBehaviour
             bool canSeeFrom1 = pos1IsPhysicallyClear && !Physics.SphereCast(eyeLevel1, checkRadius, (targetEyeLevel - eyeLevel1).normalized, out _, Vector3.Distance(eyeLevel1, targetEyeLevel), VisionBlockingLayers);
 
             Vector3 finalPeekPosition = Vector3.zero;
+            float wallLength = Vector3.Distance(node0, node1);
+            float insetBuffer = Mathf.Min(0.2f, wallLength * 0.25f);
+            Vector3 chosenAnchor = safeHidePosition;
 
             if (canSeeFrom0 && canSeeFrom1)
             {
                 float dist0 = Vector3.Distance(node0, TargetPosition);
                 float dist1 = Vector3.Distance(node1, TargetPosition);
-                finalPeekPosition = (dist0 < dist1) ? peekPos0 : peekPos1;
+                bool useNode0 = (dist0 < dist1);
+                finalPeekPosition = useNode0 ? peekPos0 : peekPos1;
+                chosenAnchor = useNode0 ? node0 + (coverDirection * insetBuffer) : node1 - (coverDirection * insetBuffer);
             }
             else if (canSeeFrom0)
             {
                 finalPeekPosition = peekPos0;
+                chosenAnchor = node0 + (coverDirection * insetBuffer);
             }
             else if (canSeeFrom1)
             {
-                finalPeekPosition = peekPos1; 
+                finalPeekPosition = peekPos1;
+                chosenAnchor = node1 - (coverDirection * insetBuffer);
             }
             else
             {
-                // Debug.Log("Both peek positions blocked.");
+                // Both nodes failed -> blacklist entire spline
                 blacklistedCovers[currentCover] = TargetPosition;
                 failedToFindCover = true;
-                
+
                 yield return null;
                 continue;
+            }
+
+            // Re-anchor safeHidePosition to the valid corner so the AI stays at the good end after peeking
+            if (NavMesh.SamplePosition(chosenAnchor, out NavMeshHit anchorHit, 2.0f, dog.agent.areaMask))
+            {
+                safeHidePosition = anchorHit.position;
             }
 
             if (NavMesh.SamplePosition(finalPeekPosition, out NavMeshHit peekHit, 2.0f, dog.agent.areaMask))
