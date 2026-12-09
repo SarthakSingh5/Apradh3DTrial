@@ -43,12 +43,27 @@ namespace Apradh.Campaign
         public bool BreakActiveTreaty;
         public bool DeclareWar;
         public bool CallMilitaryAllies;
+        public readonly List<CampaignFactionData> SelectedAlliesToCall = new List<CampaignFactionData>();
         public int OfferCash;
         public int DemandCash;
         public CampaignFactionData JoinWarTarget;
 
         public bool HasAnyTerm =>
             HasTreatyProposal || BreakActiveTreaty || DeclareWar || OfferCash > 0 || DemandCash > 0 || JoinWarTarget != null;
+
+        public bool IsAllySelected(CampaignFactionData ally)
+        {
+            return ally != null && SelectedAlliesToCall.Contains(ally);
+        }
+
+        public void ToggleAlly(CampaignFactionData ally)
+        {
+            if (ally == null) return;
+            if (!SelectedAlliesToCall.Remove(ally))
+            {
+                SelectedAlliesToCall.Add(ally);
+            }
+        }
 
         public void Clear()
         {
@@ -57,6 +72,7 @@ namespace Apradh.Campaign
             BreakActiveTreaty = false;
             DeclareWar = false;
             CallMilitaryAllies = false;
+            SelectedAlliesToCall.Clear();
             OfferCash = 0;
             DemandCash = 0;
             JoinWarTarget = null;
@@ -74,6 +90,25 @@ namespace Apradh.Campaign
         public int OfferCash;
         public string Headline;
         public string SpeechLine;
+    }
+
+    public enum CampaignDiplomacyEventPriority
+    {
+        Peace = 1,
+        NonAggression = 2,
+        Alliance = 3,
+        TreatyBroken = 4,
+        War = 5
+    }
+
+    public struct CampaignDiplomacyEventEntry
+    {
+        public int Turn;
+        public CampaignDiplomacyEventPriority Priority;
+        public bool InvolvesPlayer;
+        public string CategoryLabel;
+        public string Summary;
+        public Color AccentColor;
     }
 
     /// <summary>
@@ -113,6 +148,7 @@ namespace Apradh.Campaign
         private readonly List<CampaignBaseNode> _cachedBases = new List<CampaignBaseNode>();
         private readonly List<CampaignGangSquad> _cachedSquads = new List<CampaignGangSquad>();
         private readonly Queue<CampaignIncomingOffer> _pendingPlayerEnvoys = new Queue<CampaignIncomingOffer>();
+        private readonly List<CampaignDiplomacyEventEntry> _eventLog = new List<CampaignDiplomacyEventEntry>();
         private CampaignTurnManager _turnManager;
         private bool _initialized;
         private bool _isProcessingWarCalls;
@@ -283,6 +319,16 @@ namespace Apradh.Campaign
             int currentTurn,
             bool callOffensiveAllies)
         {
+            DeclareWar(aggressor, target, currentTurn, callOffensiveAllies, null);
+        }
+
+        public void DeclareWar(
+            CampaignFactionData aggressor,
+            CampaignFactionData target,
+            int currentTurn,
+            bool callOffensiveAllies,
+            IReadOnlyList<CampaignFactionData> selectedOffensiveAllies)
+        {
             if (aggressor == null || target == null || aggressor == target)
             {
                 return;
@@ -318,17 +364,22 @@ namespace Apradh.Campaign
 
             OnDiplomacyChanged?.Invoke();
 
+            string warMsg = brokeTreaty
+                ? $"{aggressor.FactionName} broke treaty & declared WAR on {target.FactionName}!"
+                : $"{aggressor.FactionName} declared WAR on {target.FactionName}.";
+            RecordEvent(currentTurn, CampaignDiplomacyEventPriority.War, aggressor, target, "WAR", warMsg, new Color(0.96f, 0.28f, 0.24f, 1f));
+
             if (!_isProcessingWarCalls)
             {
                 _isProcessingWarCalls = true;
                 try
                 {
                     // Victim's Defensive & Military Allies automatically respond to defensive Call to Arms
-                    ProcessCallToArms(target, aggressor, true, currentTurn);
+                    ProcessCallToArms(target, aggressor, true, currentTurn, null);
                     // Aggressor's Military Allies respond if caller opted to call them
                     if (callOffensiveAllies)
                     {
-                        ProcessCallToArms(aggressor, target, false, currentTurn);
+                        ProcessCallToArms(aggressor, target, false, currentTurn, selectedOffensiveAllies);
                     }
                 }
                 finally
@@ -340,9 +391,55 @@ namespace Apradh.Campaign
 
         public void MakePeace(CampaignFactionData a, CampaignFactionData b, int currentTurn = 1)
         {
+            if (a == null || b == null || a == b)
+            {
+                return;
+            }
+
+            bool wasAtWar = GetStanding(a, b) == CampaignDiplomacyStanding.War;
+            int warStartedTurn = GetStandingTurn(a, b);
+            bool earlyBackOut = wasAtWar && (currentTurn - warStartedTurn) <= 3;
+
             AdjustAggressiveness(a, -4);
             AdjustAggressiveness(b, -4);
             SetStanding(a, b, CampaignDiplomacyStanding.Neutral, currentTurn, 10);
+
+            if (wasAtWar)
+            {
+                RecordEvent(currentTurn, CampaignDiplomacyEventPriority.Peace, a, b, "PEACE", $"{a.FactionName} & {b.FactionName} agreed to Peace.", new Color(0.45f, 0.90f, 0.56f, 1f));
+                ApplySeparatePeacePenalties(a, b, earlyBackOut);
+                ApplySeparatePeacePenalties(b, a, earlyBackOut);
+                OnDiplomacyChanged?.Invoke();
+            }
+        }
+
+        private void ApplySeparatePeacePenalties(
+            CampaignFactionData peacemaker,
+            CampaignFactionData formerEnemy,
+            bool earlyBackOut)
+        {
+            bool abandonedAnyAlly = false;
+            for (int i = 0; i < _knownFactions.Count; i++)
+            {
+                CampaignFactionData ally = _knownFactions[i];
+                if (ally == null || ally == peacemaker || ally == formerEnemy || IsFactionEliminated(ally))
+                {
+                    continue;
+                }
+
+                if (GetStanding(peacemaker, ally) >= CampaignDiplomacyStanding.DefensiveAlliance &&
+                    AreAtWar(ally, formerEnemy))
+                {
+                    PairRecord allyRec = GetOrCreatePair(peacemaker, ally);
+                    allyRec.ActionModifier = Mathf.Clamp(allyRec.ActionModifier - 20, -100, 100);
+                    abandonedAnyAlly = true;
+                }
+            }
+
+            if (abandonedAnyAlly && earlyBackOut)
+            {
+                AdjustReliability(peacemaker, -15);
+            }
         }
 
         public void BreakTreaty(CampaignFactionData initiator, CampaignFactionData target, int currentTurn = 1)
@@ -358,12 +455,14 @@ namespace Apradh.Campaign
                 return;
             }
 
+            CampaignDiplomacyStanding oldStanding = rec.Standing;
             rec.Standing = CampaignDiplomacyStanding.Neutral;
             rec.StandingChangedTurn = currentTurn;
             rec.ActionModifier = Mathf.Clamp(rec.ActionModifier - 18, -100, 100);
             rec.BetrayalCount++;
             AdjustReliability(initiator, -25);
             ApplyThirdPartyBetrayalPenalty(initiator, target, -6);
+            RecordEvent(currentTurn, CampaignDiplomacyEventPriority.TreatyBroken, initiator, target, "BROKEN", $"{initiator.FactionName} ended {GetStandingLabel(oldStanding)} with {target.FactionName}.", new Color(0.95f, 0.58f, 0.24f, 1f));
             OnDiplomacyChanged?.Invoke();
         }
 
@@ -380,11 +479,23 @@ namespace Apradh.Campaign
             }
 
             PairRecord rec = GetOrCreatePair(a, b);
+            CampaignDiplomacyStanding previous = rec.Standing;
             rec.Standing = newStanding;
             rec.StandingChangedTurn = currentTurn;
             if (relationDelta != 0)
             {
                 rec.ActionModifier = Mathf.Clamp(rec.ActionModifier + relationDelta, -100, 100);
+            }
+
+            if (previous != newStanding && newStanding >= CampaignDiplomacyStanding.NonAggression)
+            {
+                bool isAlliance = newStanding >= CampaignDiplomacyStanding.DefensiveAlliance;
+                CampaignDiplomacyEventPriority prio = isAlliance
+                    ? CampaignDiplomacyEventPriority.Alliance
+                    : CampaignDiplomacyEventPriority.NonAggression;
+                string tag = isAlliance ? "ALLIANCE" : "PACT";
+                Color col = isAlliance ? new Color(0.28f, 0.86f, 0.68f, 1f) : new Color(0.42f, 0.72f, 0.96f, 1f);
+                RecordEvent(currentTurn, prio, a, b, tag, $"{a.FactionName} & {b.FactionName} signed {GetStandingLabel(newStanding)}.", col);
             }
 
             OnDiplomacyChanged?.Invoke();
@@ -1123,7 +1234,8 @@ namespace Apradh.Campaign
 
             if (offer.DeclareWar)
             {
-                DeclareWar(proposer, target, currentTurn, offer.CallMilitaryAllies);
+                bool callSelected = offer.CallMilitaryAllies && offer.SelectedAlliesToCall.Count > 0;
+                DeclareWar(proposer, target, currentTurn, callSelected, callSelected ? offer.SelectedAlliesToCall : null);
                 return eval;
             }
 
@@ -1176,6 +1288,54 @@ namespace Apradh.Campaign
             return eval;
         }
 
+        public void GetEventsForTurn(int turn, List<CampaignDiplomacyEventEntry> outEvents)
+        {
+            if (outEvents == null) return;
+            outEvents.Clear();
+
+            for (int i = 0; i < _eventLog.Count; i++)
+            {
+                if (_eventLog[i].Turn == turn)
+                {
+                    outEvents.Add(_eventLog[i]);
+                }
+            }
+
+            outEvents.Sort((a, b) =>
+            {
+                int prioCmp = ((int)b.Priority).CompareTo((int)a.Priority);
+                if (prioCmp != 0) return prioCmp;
+                return b.InvolvesPlayer.CompareTo(a.InvolvesPlayer);
+            });
+        }
+
+        private void RecordEvent(
+            int turn,
+            CampaignDiplomacyEventPriority priority,
+            CampaignFactionData a,
+            CampaignFactionData b,
+            string categoryLabel,
+            string summary,
+            Color accentColor)
+        {
+            bool involvesPlayer = (a != null && a.IsPlayerControlled) || (b != null && b.IsPlayerControlled);
+            _eventLog.Add(new CampaignDiplomacyEventEntry
+            {
+                Turn = turn,
+                Priority = priority,
+                InvolvesPlayer = involvesPlayer,
+                CategoryLabel = categoryLabel,
+                Summary = summary,
+                AccentColor = accentColor
+            });
+
+            // Keep memory bounded across long campaigns
+            if (_eventLog.Count > 240)
+            {
+                _eventLog.RemoveRange(0, 60);
+            }
+        }
+
         public void EnqueuePlayerEnvoy(CampaignIncomingOffer envoy)
         {
             if (envoy != null && envoy.Sender != null)
@@ -1214,7 +1374,25 @@ namespace Apradh.Campaign
             }
         }
 
+        public bool WillAllyLikelyJoinCall(CampaignFactionData ally, CampaignFactionData caller, bool isDefensive)
+        {
+            if (ally == null || caller == null) return false;
+            int rel = GetRelationScore(ally, caller);
+            int reliability = GetReliability(ally);
+            return rel >= -10 && (isDefensive ? reliability >= -20 : reliability >= 10);
+        }
+
         public void ProcessCallToArms(CampaignFactionData caller, CampaignFactionData enemy, bool isDefensive, int currentTurn)
+        {
+            ProcessCallToArms(caller, enemy, isDefensive, currentTurn, null);
+        }
+
+        public void ProcessCallToArms(
+            CampaignFactionData caller,
+            CampaignFactionData enemy,
+            bool isDefensive,
+            int currentTurn,
+            IReadOnlyList<CampaignFactionData> selectedAlliesFilter)
         {
             List<CampaignFactionData> allies = new List<CampaignFactionData>();
             GetAlliesForWarCall(caller, enemy, isDefensive, allies);
@@ -1222,6 +1400,11 @@ namespace Apradh.Campaign
             for (int i = 0; i < allies.Count; i++)
             {
                 CampaignFactionData ally = allies[i];
+                if (selectedAlliesFilter != null && !ContainsFaction(selectedAlliesFilter, ally))
+                {
+                    continue;
+                }
+
                 if (ally.IsPlayerControlled)
                 {
                     string callType = isDefensive ? "Defensive Call to Arms" : "Military Call to Arms";
@@ -1239,10 +1422,7 @@ namespace Apradh.Campaign
                     continue;
                 }
 
-                int rel = GetRelationScore(ally, caller);
-                int reliability = GetReliability(ally);
-                bool willJoin = rel >= -10 && (isDefensive ? reliability >= -20 : reliability >= 10);
-                if (willJoin)
+                if (WillAllyLikelyJoinCall(ally, caller, isDefensive))
                 {
                     DeclareWar(ally, enemy, currentTurn, false);
                 }
@@ -1251,6 +1431,16 @@ namespace Apradh.Campaign
                     BreakTreaty(ally, caller, currentTurn);
                 }
             }
+        }
+
+        private static bool ContainsFaction(IReadOnlyList<CampaignFactionData> list, CampaignFactionData item)
+        {
+            if (list == null || item == null) return false;
+            for (int i = 0; i < list.Count; i++)
+            {
+                if (list[i] == item) return true;
+            }
+            return false;
         }
 
         public void ResolveIncomingOffer(

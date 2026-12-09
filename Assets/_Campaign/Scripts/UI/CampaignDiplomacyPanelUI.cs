@@ -145,19 +145,20 @@ namespace Apradh.Campaign
         private readonly List<CampaignFactionData> _tempAlliesBuffer = new List<CampaignFactionData>();
         private readonly CampaignDiplomacyOffer _stagedOffer = new CampaignDiplomacyOffer();
 
-        private GameObject _envoyModalRoot;
-        private Image _envoyEmblemBg;
-        private TMP_Text _envoyEmblemLetters;
-        private TMP_Text _envoyHeadlineText;
-        private TMP_Text _envoyTraitsText;
-        private Image _envoyFaceIcon;
-        private TMP_Text _envoySpeechText;
-        private TMP_Text _envoyTermsText;
-        private Button _envoyAcceptButton;
-        private TMP_Text _envoyAcceptLabel;
-        private Button _envoyDeclineButton;
-        private TMP_Text _envoyDeclineLabel;
+        private CampaignIncomingOffer _activeIncomingEnvoy;
         private Action<bool> _envoyCallback;
+        private bool _isIncomingEnvoyMode;
+        private bool _isCounterOfferMode;
+        private TMP_Text _backToListLabel;
+        private TMP_Text _closeFromNegotiateLabel;
+
+        private GameObject _warNoticeRoot;
+        private Image _warNoticeEmblemBg;
+        private TMP_Text _warNoticeEmblemMono;
+        private TMP_Text _warNoticeTitleText;
+        private TMP_Text _warNoticeSubtitleText;
+        private TMP_Text _warNoticeQuoteText;
+        private Action<bool> _warNoticeCallback;
 
         private Camera _cachedMainCamera;
         private CampaignFactionData _selectedTarget;
@@ -678,12 +679,13 @@ namespace Apradh.Campaign
             lsRt.offsetMax = new Vector2(-14f, 64f);
 
             backToListButton = CreateButton("BackToListButton", negotiateViewRoot.transform, "Known Clans", new Color(0.22f, 0.27f, 0.34f, 1f), 13.5f, Color.white);
+            _backToListLabel = backToListButton.GetComponentInChildren<TMP_Text>(true);
             RectTransform bkRt = backToListButton.GetComponent<RectTransform>();
             bkRt.anchorMin = new Vector2(0.5f, 0f);
             bkRt.anchorMax = new Vector2(0.5f, 0f);
             bkRt.pivot = new Vector2(0.5f, 0f);
-            bkRt.anchoredPosition = new Vector2(-132f, 8f);
-            bkRt.sizeDelta = new Vector2(132f, 32f);
+            bkRt.anchoredPosition = new Vector2(-142f, 8f);
+            bkRt.sizeDelta = new Vector2(130f, 32f);
 
             sendProposalButton = CreateButton("SendProposalButton", negotiateViewRoot.transform, "Send Proposal", new Color(0.20f, 0.54f, 0.34f, 1f), 14f, Color.white);
             sendProposalLabel = sendProposalButton.GetComponentInChildren<TMP_Text>(true);
@@ -691,16 +693,17 @@ namespace Apradh.Campaign
             spRt.anchorMin = new Vector2(0.5f, 0f);
             spRt.anchorMax = new Vector2(0.5f, 0f);
             spRt.pivot = new Vector2(0.5f, 0f);
-            spRt.anchoredPosition = new Vector2(18f, 8f);
-            spRt.sizeDelta = new Vector2(150f, 32f);
+            spRt.anchoredPosition = new Vector2(0f, 8f);
+            spRt.sizeDelta = new Vector2(138f, 32f);
 
-            closeFromNegotiateButton = CreateButton("CloseNegotiateButton", negotiateViewRoot.transform, "X", new Color(0.72f, 0.24f, 0.24f, 1f), 15f, Color.white);
+            closeFromNegotiateButton = CreateButton("CloseNegotiateButton", negotiateViewRoot.transform, "X", new Color(0.72f, 0.24f, 0.24f, 1f), 14f, Color.white);
+            _closeFromNegotiateLabel = closeFromNegotiateButton.GetComponentInChildren<TMP_Text>(true);
             RectTransform cnRt = closeFromNegotiateButton.GetComponent<RectTransform>();
             cnRt.anchorMin = new Vector2(0.5f, 0f);
             cnRt.anchorMax = new Vector2(0.5f, 0f);
             cnRt.pivot = new Vector2(0.5f, 0f);
-            cnRt.anchoredPosition = new Vector2(124f, 8f);
-            cnRt.sizeDelta = new Vector2(40f, 32f);
+            cnRt.anchoredPosition = new Vector2(142f, 8f);
+            cnRt.sizeDelta = new Vector2(130f, 32f);
 
             negotiateViewRoot.SetActive(false);
         }
@@ -877,6 +880,13 @@ namespace Apradh.Campaign
 
         private void Update()
         {
+            if (_warNoticeRoot != null && _warNoticeRoot.activeSelf && Keyboard.current != null &&
+                (Keyboard.current.escapeKey.wasPressedThisFrame || Keyboard.current.enterKey.wasPressedThisFrame))
+            {
+                DismissWarNotice();
+                return;
+            }
+
             if (IsOpen && Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
             {
                 if (paymentsSubPanelRoot != null && paymentsSubPanelRoot.activeSelf)
@@ -886,6 +896,10 @@ namespace Apradh.Campaign
                 else if (actionsMenuRoot != null && actionsMenuRoot.activeSelf)
                 {
                     actionsMenuRoot.SetActive(false);
+                }
+                else if (_isIncomingEnvoyMode)
+                {
+                    FinishIncomingEnvoy(false);
                 }
                 else if (_isNegotiateMode)
                 {
@@ -909,7 +923,7 @@ namespace Apradh.Campaign
         public void Open()
         {
             ResolveManagers();
-            if (turnManager != null && turnManager.IsProcessingTurn)
+            if (turnManager != null && turnManager.IsProcessingTurn && !_isIncomingEnvoyMode)
             {
                 return;
             }
@@ -930,9 +944,12 @@ namespace Apradh.Campaign
             if (turnHUD != null) turnHUD.SetEndTurnVisible(false);
             if (cameraController != null) cameraController.SetStrategicOverviewMode(true);
 
-            _stagedOffer.Clear();
-            _lastOutcomeMessage = null;
-            _isNegotiateMode = false;
+            if (!_isIncomingEnvoyMode)
+            {
+                _stagedOffer.Clear();
+                _lastOutcomeMessage = null;
+                _isNegotiateMode = false;
+            }
             CloseMenus();
             panelRoot.SetActive(true);
             RefreshOpenButtonBadge();
@@ -941,6 +958,12 @@ namespace Apradh.Campaign
 
         public void Close()
         {
+            if (_isIncomingEnvoyMode)
+            {
+                FinishIncomingEnvoy(false);
+                return;
+            }
+
             _stagedOffer.Clear();
             _lastOutcomeMessage = null;
             _isNegotiateMode = false;
@@ -971,161 +994,186 @@ namespace Apradh.Campaign
             }
 
             ResolveManagers();
-            EnsureEnvoyModalBuilt();
-            _envoyCallback = onResolved;
-
-            CampaignFactionData player = factionRoster != null ? factionRoster.GetPlayerFaction() : null;
-            int rel = player != null ? diplomacyManager.GetRelationScore(player, offer.Sender) : 0;
-            int senderAggro = diplomacyManager.GetAggressiveness(offer.Sender);
-            int senderRel = diplomacyManager.GetReliability(offer.Sender);
-            string relHex = ColorUtility.ToHtmlStringRGB(CampaignDiplomacyManager.GetReliabilityColor(senderRel));
-
-            _envoyEmblemBg.color = offer.Sender.FactionColor;
-            _envoyEmblemLetters.text = GetMonogram(offer.Sender.FactionName);
-            _envoyHeadlineText.text = offer.Headline;
-            _envoyHeadlineText.color = (offer.IsWarDeclarationNotice || offer.IsCallToArms) ? WarNameColor : GoldAccentColor;
-            _envoyTraitsText.text = $"{CampaignDiplomacyManager.GetAggressivenessLabel(senderAggro)} / <color=#{relHex}>{CampaignDiplomacyManager.GetReliabilityLabel(senderRel, false)}</color>";
-            _envoyFaceIcon.sprite = CampaignDiplomacyFaceIcons.GetFaceSprite(rel);
-            _envoySpeechText.text = offer.SpeechLine;
 
             if (offer.IsWarDeclarationNotice)
             {
-                _envoyTermsText.text = $"You are now At War with {offer.Sender.FactionName}.";
-                _envoyAcceptLabel.text = "Understood";
-                _envoyAcceptButton.gameObject.SetActive(true);
-                _envoyDeclineButton.gameObject.SetActive(false);
-            }
-            else if (offer.IsCallToArms)
-            {
-                _envoyTermsText.text = $"Enter War vs {offer.WarEnemy.FactionName}?  (Declining breaks Alliance & hurts Reliability)";
-                _envoyAcceptLabel.text = "Join War";
-                _envoyDeclineLabel.text = "Decline (Break Alliance)";
-                _envoyAcceptButton.gameObject.SetActive(true);
-                _envoyDeclineButton.gameObject.SetActive(true);
-            }
-            else
-            {
-                string dealText = offer.ProposedStanding == CampaignDiplomacyStanding.Neutral
-                    ? "Sign Peace Treaty"
-                    : $"Sign {CampaignDiplomacyManager.GetStandingLabel(offer.ProposedStanding)}";
-                if (offer.OfferCash > 0) dealText += $" + Receive Rs. {offer.OfferCash:N0}";
-                _envoyTermsText.text = dealText;
-                _envoyAcceptLabel.text = "Accept";
-                _envoyDeclineLabel.text = "Decline";
-                _envoyAcceptButton.gameObject.SetActive(true);
-                _envoyDeclineButton.gameObject.SetActive(true);
+                ShowWarDeclarationNotice(offer, onResolved);
+                return;
             }
 
-            _envoyModalRoot.transform.SetAsLastSibling();
-            _envoyModalRoot.SetActive(true);
+            _activeIncomingEnvoy = offer;
+            _envoyCallback = onResolved;
+            _isIncomingEnvoyMode = true;
+            _isCounterOfferMode = false;
+            _lastOutcomeMessage = null;
+
+            LoadOfferFromIncomingEnvoy(offer);
+
+            _viewFromSelectedClan = true;
+            _selectedTarget = offer.Sender;
+            _isNegotiateMode = true;
+
+            Open();
         }
 
-        private void ResolveIncomingEnvoy(bool accepted)
+        private void ShowWarDeclarationNotice(CampaignIncomingOffer offer, Action<bool> onResolved)
         {
-            if (_envoyModalRoot != null) _envoyModalRoot.SetActive(false);
-            Action<bool> cb = _envoyCallback;
-            _envoyCallback = null;
-            cb?.Invoke(accepted);
+            EnsureWarNoticeBuilt();
+            _warNoticeCallback = onResolved;
+
+            CampaignFactionData sender = offer.Sender;
+            if (_warNoticeEmblemBg != null) _warNoticeEmblemBg.color = sender.FactionColor;
+            if (_warNoticeEmblemMono != null) _warNoticeEmblemMono.text = GetMonogram(sender.FactionName);
+            if (_warNoticeTitleText != null) _warNoticeTitleText.text = $"WAR DECLARED: {sender.FactionName.ToUpperInvariant()}";
+
+            if (_warNoticeSubtitleText != null && diplomacyManager != null)
+            {
+                string aggro = CampaignDiplomacyManager.GetAggressivenessLabel(diplomacyManager.GetAggressiveness(sender));
+                string rel = CampaignDiplomacyManager.GetReliabilityLabel(diplomacyManager.GetReliability(sender), false);
+                _warNoticeSubtitleText.text = $"{aggro}  /  {rel}";
+            }
+
+            if (_warNoticeQuoteText != null)
+            {
+                _warNoticeQuoteText.text = !string.IsNullOrEmpty(offer.SpeechLine)
+                    ? offer.SpeechLine
+                    : $"\"{sender.FactionName} has declared war on your clan!\"";
+            }
+
+            _warNoticeRoot.SetActive(true);
+            _warNoticeRoot.transform.SetAsLastSibling();
         }
 
-        private void EnsureEnvoyModalBuilt()
+        private void DismissWarNotice()
         {
-            if (_envoyModalRoot != null) return;
+            if (_warNoticeRoot != null)
+            {
+                _warNoticeRoot.SetActive(false);
+            }
 
-            _envoyModalRoot = CreateUIObject("IncomingEnvoyModal", transform);
-            _envoyModalRoot.AddComponent<Image>().color = new Color(0f, 0f, 0f, 0.58f);
-            StretchToParent(_envoyModalRoot.GetComponent<RectTransform>());
+            Action<bool> cb = _warNoticeCallback;
+            _warNoticeCallback = null;
+            cb?.Invoke(true);
+        }
 
-            GameObject card = CreateUIObject("EnvoyCard", _envoyModalRoot.transform);
-            card.AddComponent<Image>().color = PanelBgColor;
-            RectTransform cRt = card.GetComponent<RectTransform>();
-            cRt.anchorMin = new Vector2(0.5f, 0.5f);
-            cRt.anchorMax = new Vector2(0.5f, 0.5f);
-            cRt.sizeDelta = new Vector2(560f, 290f);
-            AddTopGoldBorder(card.transform);
+        private void EnsureWarNoticeBuilt()
+        {
+            if (_warNoticeRoot != null) return;
 
-            GameObject embGo = CreateUIObject("SenderEmblem", card.transform);
-            _envoyEmblemBg = embGo.AddComponent<Image>();
-            RectTransform eRt = embGo.GetComponent<RectTransform>();
+            Transform parent = transform;
+            _warNoticeRoot = CreateUIObject("WarDeclarationNotice", parent);
+            _warNoticeRoot.AddComponent<Image>().color = new Color(0.08f, 0.09f, 0.11f, 0.97f);
+            Outline noticeOutline = _warNoticeRoot.AddComponent<Outline>();
+            noticeOutline.effectColor = new Color(0.76f, 0.22f, 0.20f, 1f);
+            noticeOutline.effectDistance = new Vector2(2f, -2f);
+            RectTransform rt = _warNoticeRoot.GetComponent<RectTransform>();
+            rt.anchorMin = new Vector2(0.5f, 0.5f);
+            rt.anchorMax = new Vector2(0.5f, 0.5f);
+            rt.pivot = new Vector2(0.5f, 0.5f);
+            rt.anchoredPosition = Vector2.zero;
+            rt.sizeDelta = new Vector2(440f, 224f);
+
+            GameObject topBar = CreateUIObject("TopStripe", _warNoticeRoot.transform);
+            topBar.AddComponent<Image>().color = new Color(0.78f, 0.20f, 0.18f, 1f);
+            RectTransform tbRt = topBar.GetComponent<RectTransform>();
+            tbRt.anchorMin = new Vector2(0f, 1f);
+            tbRt.anchorMax = new Vector2(1f, 1f);
+            tbRt.pivot = new Vector2(0.5f, 1f);
+            tbRt.anchoredPosition = Vector2.zero;
+            tbRt.sizeDelta = new Vector2(0f, 5f);
+
+            GameObject emb = CreateUIObject("Emblem", _warNoticeRoot.transform);
+            _warNoticeEmblemBg = emb.AddComponent<Image>();
+            _warNoticeEmblemBg.color = new Color(0.5f, 0.2f, 0.2f, 1f);
+            RectTransform eRt = emb.GetComponent<RectTransform>();
             eRt.anchorMin = new Vector2(0f, 1f);
             eRt.anchorMax = new Vector2(0f, 1f);
             eRt.pivot = new Vector2(0f, 1f);
-            eRt.anchoredPosition = new Vector2(20f, -18f);
-            eRt.sizeDelta = new Vector2(54f, 54f);
-            _envoyEmblemLetters = CreateText("Letters", embGo.transform, "CL", 18f, FontStyles.Bold, Color.white, TextAlignmentOptions.Center);
-            StretchToParent(_envoyEmblemLetters.rectTransform);
+            eRt.anchoredPosition = new Vector2(18f, -20f);
+            eRt.sizeDelta = new Vector2(48f, 48f);
 
-            _envoyHeadlineText = CreateText("Headline", card.transform, "Incoming Envoy", 20f, FontStyles.Bold, GoldAccentColor, TextAlignmentOptions.MidlineLeft);
-            RectTransform hRt = _envoyHeadlineText.rectTransform;
-            hRt.anchorMin = new Vector2(0f, 1f);
-            hRt.anchorMax = new Vector2(1f, 1f);
-            hRt.offsetMin = new Vector2(86f, -46f);
-            hRt.offsetMax = new Vector2(-56f, -16f);
+            _warNoticeEmblemMono = CreateText("Mono", emb.transform, "?", 18f, FontStyles.Bold, Color.white, TextAlignmentOptions.Center);
+            StretchToParent(_warNoticeEmblemMono.rectTransform);
 
-            _envoyTraitsText = CreateText("Traits", card.transform, "Cautious / Loyal", 13f, FontStyles.Normal, NormalNameColor, TextAlignmentOptions.MidlineLeft);
-            RectTransform trRt = _envoyTraitsText.rectTransform;
-            trRt.anchorMin = new Vector2(0f, 1f);
-            trRt.anchorMax = new Vector2(1f, 1f);
-            trRt.offsetMin = new Vector2(86f, -72f);
-            trRt.offsetMax = new Vector2(-56f, -46f);
+            _warNoticeTitleText = CreateText("Title", _warNoticeRoot.transform, "WAR DECLARED", 17f, FontStyles.Bold, WarNameColor, TextAlignmentOptions.MidlineLeft);
+            RectTransform tRt = _warNoticeTitleText.rectTransform;
+            tRt.anchorMin = new Vector2(0f, 1f);
+            tRt.anchorMax = new Vector2(1f, 1f);
+            tRt.pivot = new Vector2(0f, 1f);
+            tRt.offsetMin = new Vector2(78f, -44f);
+            tRt.offsetMax = new Vector2(-18f, -18f);
 
-            GameObject faceGo = CreateUIObject("Face", card.transform);
-            _envoyFaceIcon = faceGo.AddComponent<Image>();
-            _envoyFaceIcon.preserveAspect = true;
-            RectTransform fRt = faceGo.GetComponent<RectTransform>();
-            fRt.anchorMin = new Vector2(1f, 1f);
-            fRt.anchorMax = new Vector2(1f, 1f);
-            fRt.pivot = new Vector2(1f, 1f);
-            fRt.anchoredPosition = new Vector2(-20f, -24f);
-            fRt.sizeDelta = new Vector2(30f, 30f);
+            _warNoticeSubtitleText = CreateText("Subtitle", _warNoticeRoot.transform, string.Empty, 12f, FontStyles.Normal, new Color(0.74f, 0.78f, 0.84f, 1f), TextAlignmentOptions.MidlineLeft);
+            RectTransform sRt = _warNoticeSubtitleText.rectTransform;
+            sRt.anchorMin = new Vector2(0f, 1f);
+            sRt.anchorMax = new Vector2(1f, 1f);
+            sRt.pivot = new Vector2(0f, 1f);
+            sRt.offsetMin = new Vector2(78f, -66f);
+            sRt.offsetMax = new Vector2(-18f, -44f);
 
-            GameObject speechBox = CreateUIObject("SpeechBox", card.transform);
-            speechBox.AddComponent<Image>().color = new Color(0.86f, 0.80f, 0.66f, 0.96f);
-            RectTransform sbRt = speechBox.GetComponent<RectTransform>();
-            sbRt.anchorMin = new Vector2(0f, 1f);
-            sbRt.anchorMax = new Vector2(1f, 1f);
-            sbRt.offsetMin = new Vector2(20f, -158f);
-            sbRt.offsetMax = new Vector2(-20f, -86f);
-            _envoySpeechText = CreateText("SpeechText", speechBox.transform, "\"Greetings.\"", 14f, FontStyles.Italic, new Color(0.12f, 0.10f, 0.08f, 1f), TextAlignmentOptions.Center);
-            StretchToParent(_envoySpeechText.rectTransform);
-            _envoySpeechText.rectTransform.offsetMin = new Vector2(12f, 6f);
-            _envoySpeechText.rectTransform.offsetMax = new Vector2(-12f, -6f);
+            GameObject quoteBox = CreateUIObject("QuoteBox", _warNoticeRoot.transform);
+            quoteBox.AddComponent<Image>().color = new Color(0.84f, 0.78f, 0.64f, 1f);
+            Outline quoteOutline = quoteBox.AddComponent<Outline>();
+            quoteOutline.effectColor = new Color(0.45f, 0.36f, 0.24f, 1f);
+            quoteOutline.effectDistance = new Vector2(1f, -1f);
+            RectTransform qRt = quoteBox.GetComponent<RectTransform>();
+            qRt.anchorMin = new Vector2(0f, 1f);
+            qRt.anchorMax = new Vector2(1f, 1f);
+            qRt.pivot = new Vector2(0.5f, 1f);
+            qRt.offsetMin = new Vector2(18f, -150f);
+            qRt.offsetMax = new Vector2(-18f, -82f);
 
-            _envoyTermsText = CreateText("TermsText", card.transform, "Terms", 14f, FontStyles.Bold, new Color(0.75f, 0.88f, 0.98f, 1f), TextAlignmentOptions.Center);
-            RectTransform tmRt = _envoyTermsText.rectTransform;
-            tmRt.anchorMin = new Vector2(0f, 0f);
-            tmRt.anchorMax = new Vector2(1f, 0f);
-            tmRt.offsetMin = new Vector2(20f, 70f);
-            tmRt.offsetMax = new Vector2(-20f, 122f);
+            _warNoticeQuoteText = CreateText("QuoteText", quoteBox.transform, string.Empty, 13f, FontStyles.Italic, new Color(0.14f, 0.11f, 0.08f, 1f), TextAlignmentOptions.Center);
+            _warNoticeQuoteText.textWrappingMode = TextWrappingModes.Normal;
+            RectTransform qtRt = _warNoticeQuoteText.rectTransform;
+            StretchToParent(qtRt);
+            qtRt.offsetMin = new Vector2(12f, 6f);
+            qtRt.offsetMax = new Vector2(-12f, -6f);
 
-            GameObject btnRow = CreateUIObject("ButtonsRow", card.transform);
-            RectTransform brRt = btnRow.GetComponent<RectTransform>();
-            brRt.anchorMin = new Vector2(0f, 0f);
-            brRt.anchorMax = new Vector2(1f, 0f);
-            brRt.offsetMin = new Vector2(24f, 18f);
-            brRt.offsetMax = new Vector2(-24f, 60f);
+            Button okBtn = CreateButton("UnderstoodBtn", _warNoticeRoot.transform, "Understood", new Color(0.68f, 0.20f, 0.18f, 1f), 14f, Color.white);
+            RectTransform bRt = okBtn.GetComponent<RectTransform>();
+            bRt.anchorMin = new Vector2(0.5f, 0f);
+            bRt.anchorMax = new Vector2(0.5f, 0f);
+            bRt.pivot = new Vector2(0.5f, 0f);
+            bRt.anchoredPosition = new Vector2(0f, 16f);
+            bRt.sizeDelta = new Vector2(160f, 36f);
+            okBtn.onClick.AddListener(DismissWarNotice);
 
-            HorizontalLayoutGroup hlg = btnRow.AddComponent<HorizontalLayoutGroup>();
-            hlg.spacing = 16f;
-            hlg.childControlWidth = true;
-            hlg.childControlHeight = true;
-            hlg.childForceExpandWidth = true;
-            hlg.childForceExpandHeight = true;
+            _warNoticeRoot.SetActive(false);
+        }
 
-            _envoyAcceptButton = CreateButton("AcceptEnvoyBtn", btnRow.transform, "Accept", new Color(0.20f, 0.56f, 0.34f, 1f), 16f, Color.white);
-            _envoyAcceptLabel = _envoyAcceptButton.GetComponentInChildren<TMP_Text>(true);
-            _envoyAcceptButton.onClick.AddListener(() => ResolveIncomingEnvoy(true));
+        private void LoadOfferFromIncomingEnvoy(CampaignIncomingOffer offer)
+        {
+            _stagedOffer.Clear();
+            if (offer != null && !offer.IsWarDeclarationNotice && !offer.IsCallToArms)
+            {
+                _stagedOffer.HasTreatyProposal = true;
+                _stagedOffer.RequestedStanding = offer.ProposedStanding;
+                _stagedOffer.DemandCash = offer.OfferCash;
+            }
+        }
 
-            _envoyDeclineButton = CreateButton("DeclineEnvoyBtn", btnRow.transform, "Decline", new Color(0.66f, 0.20f, 0.20f, 1f), 16f, Color.white);
-            _envoyDeclineLabel = _envoyDeclineButton.GetComponentInChildren<TMP_Text>(true);
-            _envoyDeclineButton.onClick.AddListener(() => ResolveIncomingEnvoy(false));
+        private void FinishIncomingEnvoy(bool accepted)
+        {
+            _isIncomingEnvoyMode = false;
+            _isCounterOfferMode = false;
+            _activeIncomingEnvoy = null;
+            _stagedOffer.Clear();
 
-            _envoyModalRoot.SetActive(false);
+            Action<bool> cb = _envoyCallback;
+            _envoyCallback = null;
+
+            if (diplomacyManager == null || !diplomacyManager.HasPendingEnvoys)
+            {
+                Close();
+            }
+
+            cb?.Invoke(accepted);
         }
 
         public void SelectFaction(CampaignFactionData faction)
         {
-            if (faction == null) return;
+            if (faction == null || _isIncomingEnvoyMode) return;
 
             if (!IsOpen) Open();
 
@@ -1149,6 +1197,10 @@ namespace Apradh.Campaign
 
         private void SetNegotiateMode(bool negotiate)
         {
+            if (_isIncomingEnvoyMode && !negotiate)
+            {
+                return;
+            }
             if (negotiate && (_selectedTarget == null || diplomacyManager.IsFactionEliminated(_selectedTarget)))
             {
                 return;
@@ -1205,7 +1257,7 @@ namespace Apradh.Campaign
         {
             RebindButton(openDiplomacyButton, Toggle);
             RebindButton(closeFromListButton, Close);
-            RebindButton(closeFromNegotiateButton, Close);
+            RebindButton(closeFromNegotiateButton, HandleCloseFromNegotiateClicked);
             RebindButton(openNegotiateButton, HandleOpenNegotiateClicked);
             RebindButton(backToListButton, HandleBackToListClicked);
             RebindButton(perspectiveToggleButton, HandlePerspectiveToggleClicked);
@@ -1232,7 +1284,37 @@ namespace Apradh.Campaign
         }
 
         private void HandleOpenNegotiateClicked() => SetNegotiateMode(true);
-        private void HandleBackToListClicked() => SetNegotiateMode(false);
+        private void HandleBackToListClicked()
+        {
+            if (_isIncomingEnvoyMode)
+            {
+                if (!_isCounterOfferMode)
+                {
+                    _isCounterOfferMode = true;
+                    _lastOutcomeMessage = null;
+                }
+                else
+                {
+                    _isCounterOfferMode = false;
+                    _lastOutcomeMessage = null;
+                    LoadOfferFromIncomingEnvoy(_activeIncomingEnvoy);
+                    CloseMenus();
+                }
+                RefreshBottomCenterDock(factionRoster != null ? factionRoster.GetPlayerFaction() : null);
+                return;
+            }
+            SetNegotiateMode(false);
+        }
+
+        private void HandleCloseFromNegotiateClicked()
+        {
+            if (_isIncomingEnvoyMode)
+            {
+                FinishIncomingEnvoy(false);
+                return;
+            }
+            Close();
+        }
 
         private void HandleTurnStarted(int _)
         {
@@ -1322,6 +1404,20 @@ namespace Apradh.Campaign
             bool show = IsOpen && _isNegotiateMode && player != null && target != null && !diplomacyManager.IsFactionEliminated(target);
             speechBubbleRoot.SetActive(show);
             if (!show) return;
+
+            if (_isIncomingEnvoyMode && _activeIncomingEnvoy != null)
+            {
+                if (_isCounterOfferMode && !string.IsNullOrEmpty(_lastOutcomeMessage))
+                {
+                    speechBubbleText.text = "\"Those terms are unacceptable. Adjust your counter-offer or accept our original proposal.\"";
+                    return;
+                }
+                if (!string.IsNullOrEmpty(_activeIncomingEnvoy.SpeechLine))
+                {
+                    speechBubbleText.text = _activeIncomingEnvoy.SpeechLine;
+                    return;
+                }
+            }
 
             if (diplomacyManager.AreAtWar(player, target))
             {
@@ -1626,6 +1722,82 @@ namespace Apradh.Campaign
 
             RebuildDealColumns(player, target, standing);
 
+            if (_isIncomingEnvoyMode && _activeIncomingEnvoy != null)
+            {
+                bool allowEdit = _isCounterOfferMode;
+                if (addOfferDemandButton != null) addOfferDemandButton.gameObject.SetActive(allowEdit);
+
+                if (_activeIncomingEnvoy.IsWarDeclarationNotice)
+                {
+                    if (likelihoodStatusText != null)
+                    {
+                        likelihoodStatusText.text = _activeIncomingEnvoy.Headline;
+                        likelihoodStatusText.color = WarNameColor;
+                    }
+                    backToListButton.gameObject.SetActive(false);
+                    closeFromNegotiateButton.gameObject.SetActive(false);
+                    sendProposalButton.gameObject.SetActive(true);
+                    sendProposalButton.interactable = true;
+                    if (sendProposalLabel != null) sendProposalLabel.text = "Understood";
+                }
+                else if (_activeIncomingEnvoy.IsCallToArms)
+                {
+                    if (likelihoodStatusText != null)
+                    {
+                        likelihoodStatusText.text = $"Join War vs {_activeIncomingEnvoy.WarEnemy.FactionName}? (Declining breaks Alliance)";
+                        likelihoodStatusText.color = WarNameColor;
+                    }
+                    backToListButton.gameObject.SetActive(false);
+                    sendProposalButton.gameObject.SetActive(true);
+                    sendProposalButton.interactable = true;
+                    if (sendProposalLabel != null) sendProposalLabel.text = "Join War";
+                    closeFromNegotiateButton.gameObject.SetActive(true);
+                    if (_closeFromNegotiateLabel != null) _closeFromNegotiateLabel.text = "Decline";
+                }
+                else if (!_isCounterOfferMode)
+                {
+                    if (likelihoodStatusText != null)
+                    {
+                        likelihoodStatusText.text = $"{_activeIncomingEnvoy.Headline} - Accept, Counter-Offer, or Decline.";
+                        likelihoodStatusText.color = GoldAccentColor;
+                    }
+                    backToListButton.gameObject.SetActive(true);
+                    if (_backToListLabel != null) _backToListLabel.text = "Counter-Offer";
+                    sendProposalButton.gameObject.SetActive(true);
+                    sendProposalButton.interactable = true;
+                    if (sendProposalLabel != null) sendProposalLabel.text = "Accept";
+                    closeFromNegotiateButton.gameObject.SetActive(true);
+                    if (_closeFromNegotiateLabel != null) _closeFromNegotiateLabel.text = "Decline";
+                }
+                else
+                {
+                    CampaignTreatyProposalResult eval = diplomacyManager.EvaluateDeal(player, target, _stagedOffer, factionRoster, currentTurn);
+                    if (likelihoodStatusText != null)
+                    {
+                        likelihoodStatusText.text = !string.IsNullOrEmpty(_lastOutcomeMessage)
+                            ? _lastOutcomeMessage
+                            : $"Counter-Offer Likelihood: {eval.LikelihoodLabel}";
+                        likelihoodStatusText.color = !string.IsNullOrEmpty(_lastOutcomeMessage)
+                            ? new Color(0.96f, 0.62f, 0.34f, 1f)
+                            : GetLikelihoodColor(eval.LikelihoodLabel);
+                    }
+                    backToListButton.gameObject.SetActive(true);
+                    if (_backToListLabel != null) _backToListLabel.text = "Back to Offer";
+                    sendProposalButton.gameObject.SetActive(true);
+                    sendProposalButton.interactable = _stagedOffer.HasAnyTerm && eval.LikelihoodLabel != "Impossible";
+                    if (sendProposalLabel != null) sendProposalLabel.text = "Send Counter";
+                    closeFromNegotiateButton.gameObject.SetActive(true);
+                    if (_closeFromNegotiateLabel != null) _closeFromNegotiateLabel.text = "Decline";
+                }
+                return;
+            }
+
+            if (addOfferDemandButton != null) addOfferDemandButton.gameObject.SetActive(true);
+            backToListButton.gameObject.SetActive(true);
+            if (_backToListLabel != null) _backToListLabel.text = "Known Clans";
+            closeFromNegotiateButton.gameObject.SetActive(true);
+            if (_closeFromNegotiateLabel != null) _closeFromNegotiateLabel.text = "X";
+
             if (_stagedOffer.HasAnyTerm)
             {
                 CampaignTreatyProposalResult eval = diplomacyManager.EvaluateDeal(player, target, _stagedOffer, factionRoster, currentTurn);
@@ -1666,19 +1838,25 @@ namespace Apradh.Campaign
             ClearTransformChildren(demandsColumnContent);
             ClearTransformChildren(treatiesColumnContent);
 
-            // 1. YOUR OFFERS
+            // 1. YOUR OFFERS (and bilateral treaty)
             if (_stagedOffer.DeclareWar)
             {
-                CreateStagedTermChip(offersColumnContent, $"Declare War on {target.FactionName}", new Color(0.66f, 0.18f, 0.18f, 1f), () => { _stagedOffer.DeclareWar = false; RefreshBottomCenterDock(player); });
+                CreateStagedTermChip(offersColumnContent, $"Declare War on {target.FactionName}", new Color(0.66f, 0.18f, 0.18f, 1f), () => { _stagedOffer.DeclareWar = false; _stagedOffer.SelectedAlliesToCall.Clear(); _stagedOffer.CallMilitaryAllies = false; RefreshBottomCenterDock(player); });
 
                 diplomacyManager.GetAlliesForWarCall(player, target, false, _tempAlliesBuffer);
-                if (_tempAlliesBuffer.Count > 0)
+                for (int i = 0; i < _tempAlliesBuffer.Count; i++)
                 {
-                    string callLbl = $"Call Mil. Allies ({_tempAlliesBuffer.Count}): {(_stagedOffer.CallMilitaryAllies ? "YES" : "NO")}";
-                    Color callBg = _stagedOffer.CallMilitaryAllies ? new Color(0.22f, 0.48f, 0.34f, 1f) : new Color(0.28f, 0.30f, 0.34f, 1f);
+                    CampaignFactionData ally = _tempAlliesBuffer[i];
+                    bool selected = _stagedOffer.IsAllySelected(ally);
+                    bool likely = diplomacyManager.WillAllyLikelyJoinCall(ally, player, false);
+                    string hint = likely ? "Likely" : "May Refuse";
+                    string callLbl = $"Call {ally.FactionName} ({hint}): {(selected ? "YES" : "NO")}";
+                    Color callBg = selected ? new Color(0.22f, 0.48f, 0.34f, 1f) : new Color(0.28f, 0.30f, 0.34f, 1f);
+                    CampaignFactionData capturedAlly = ally;
                     CreateStagedTermChip(offersColumnContent, callLbl, callBg, () =>
                     {
-                        _stagedOffer.CallMilitaryAllies = !_stagedOffer.CallMilitaryAllies;
+                        _stagedOffer.ToggleAlly(capturedAlly);
+                        _stagedOffer.CallMilitaryAllies = _stagedOffer.SelectedAlliesToCall.Count > 0;
                         RefreshBottomCenterDock(player);
                     });
                 }
@@ -1689,23 +1867,27 @@ namespace Apradh.Campaign
             }
             if (_stagedOffer.HasTreatyProposal)
             {
-                string lbl = _stagedOffer.RequestedStanding == CampaignDiplomacyStanding.Neutral ? "Make Peace" : CampaignDiplomacyManager.GetStandingLabel(_stagedOffer.RequestedStanding);
+                string lbl = _stagedOffer.RequestedStanding == CampaignDiplomacyStanding.Neutral
+                    ? "Make Peace"
+                    : CampaignDiplomacyManager.GetStandingLabel(_stagedOffer.RequestedStanding);
                 CreateStagedTermChip(offersColumnContent, lbl, new Color(0.18f, 0.44f, 0.56f, 1f), () => { _stagedOffer.HasTreatyProposal = false; RefreshBottomCenterDock(player); });
             }
             if (_stagedOffer.OfferCash > 0)
             {
-                CreateStagedTermChip(offersColumnContent, $"Payment: Rs. {_stagedOffer.OfferCash:N0}", new Color(0.55f, 0.42f, 0.16f, 1f), () => { _stagedOffer.OfferCash = 0; RefreshBottomCenterDock(player); });
+                CreateStagedTermChip(offersColumnContent, $"Offer Payment: Rs. {_stagedOffer.OfferCash:N0}", new Color(0.55f, 0.42f, 0.16f, 1f), () => { _stagedOffer.OfferCash = 0; RefreshBottomCenterDock(player); });
             }
 
             // 2. YOUR DEMANDS
             if (_stagedOffer.HasTreatyProposal)
             {
-                string lbl = _stagedOffer.RequestedStanding == CampaignDiplomacyStanding.Neutral ? "Make Peace" : CampaignDiplomacyManager.GetStandingLabel(_stagedOffer.RequestedStanding);
+                string lbl = _stagedOffer.RequestedStanding == CampaignDiplomacyStanding.Neutral
+                    ? "Make Peace"
+                    : CampaignDiplomacyManager.GetStandingLabel(_stagedOffer.RequestedStanding);
                 CreateStagedTermChip(demandsColumnContent, lbl, new Color(0.18f, 0.44f, 0.56f, 1f), () => { _stagedOffer.HasTreatyProposal = false; RefreshBottomCenterDock(player); });
             }
             if (_stagedOffer.DemandCash > 0)
             {
-                CreateStagedTermChip(demandsColumnContent, $"Payment: Rs. {_stagedOffer.DemandCash:N0}", new Color(0.55f, 0.42f, 0.16f, 1f), () => { _stagedOffer.DemandCash = 0; RefreshBottomCenterDock(player); });
+                CreateStagedTermChip(demandsColumnContent, $"Demand Payment: Rs. {_stagedOffer.DemandCash:N0}", new Color(0.55f, 0.42f, 0.16f, 1f), () => { _stagedOffer.DemandCash = 0; RefreshBottomCenterDock(player); });
             }
             if (_stagedOffer.JoinWarTarget != null)
             {
@@ -1767,7 +1949,7 @@ namespace Apradh.Campaign
             {
                 AddMenuOptionButton("Non-Aggression Pact", new Color(0.20f, 0.44f, 0.64f, 1f), () => StageTreaty(CampaignDiplomacyStanding.NonAggression));
             }
-            else if (standing == CampaignDiplomacyStanding.NonAggression)
+            else if (standing == CampaignDiplomacyStanding.NonAggression && !_isIncomingEnvoyMode)
             {
                 AddMenuOptionButton("Break Non-Aggression Pact", new Color(0.52f, 0.30f, 0.18f, 1f), StageBreakTreaty);
             }
@@ -1776,7 +1958,7 @@ namespace Apradh.Campaign
             {
                 AddMenuOptionButton("Defensive Alliance", new Color(0.16f, 0.50f, 0.48f, 1f), () => StageTreaty(CampaignDiplomacyStanding.DefensiveAlliance));
             }
-            else if (standing == CampaignDiplomacyStanding.DefensiveAlliance)
+            else if (standing == CampaignDiplomacyStanding.DefensiveAlliance && !_isIncomingEnvoyMode)
             {
                 AddMenuOptionButton("Break Defensive Alliance", new Color(0.52f, 0.30f, 0.18f, 1f), StageBreakTreaty);
             }
@@ -1785,7 +1967,7 @@ namespace Apradh.Campaign
             {
                 AddMenuOptionButton("Military Alliance", new Color(0.18f, 0.56f, 0.34f, 1f), () => StageTreaty(CampaignDiplomacyStanding.MilitaryAlliance));
             }
-            else if (standing == CampaignDiplomacyStanding.MilitaryAlliance)
+            else if (standing == CampaignDiplomacyStanding.MilitaryAlliance && !_isIncomingEnvoyMode)
             {
                 AddMenuOptionButton("Break Military Alliance", new Color(0.52f, 0.30f, 0.18f, 1f), StageBreakTreaty);
             }
@@ -1805,7 +1987,10 @@ namespace Apradh.Campaign
                 }
             }
 
-            AddMenuOptionButton("Declare War", new Color(0.68f, 0.18f, 0.18f, 1f), StageDeclareWar);
+            if (!_isIncomingEnvoyMode)
+            {
+                AddMenuOptionButton("Declare War", new Color(0.68f, 0.18f, 0.18f, 1f), StageDeclareWar);
+            }
         }
 
         private void AddMenuOptionButton(string label, Color bgColor, UnityEngine.Events.UnityAction onClick)
@@ -1848,9 +2033,24 @@ namespace Apradh.Campaign
         {
             _stagedOffer.Clear();
             _stagedOffer.DeclareWar = true;
-            _stagedOffer.CallMilitaryAllies = true;
+
+            CampaignFactionData player = factionRoster != null ? factionRoster.GetPlayerFaction() : null;
+            if (player != null && _selectedTarget != null && diplomacyManager != null)
+            {
+                diplomacyManager.GetAlliesForWarCall(player, _selectedTarget, false, _tempAlliesBuffer);
+                for (int i = 0; i < _tempAlliesBuffer.Count; i++)
+                {
+                    CampaignFactionData ally = _tempAlliesBuffer[i];
+                    if (diplomacyManager.WillAllyLikelyJoinCall(ally, player, false))
+                    {
+                        _stagedOffer.SelectedAlliesToCall.Add(ally);
+                    }
+                }
+            }
+            _stagedOffer.CallMilitaryAllies = _stagedOffer.SelectedAlliesToCall.Count > 0;
+
             CloseMenus();
-            RefreshBottomCenterDock(factionRoster.GetPlayerFaction());
+            RefreshBottomCenterDock(player);
         }
 
         private void OpenPaymentsSubPanel()
@@ -1858,8 +2058,22 @@ namespace Apradh.Campaign
             if (actionsMenuRoot != null) actionsMenuRoot.SetActive(false);
             if (paymentsSubPanelRoot == null) return;
 
-            _paymentIsOffer = true;
-            _paymentDraftAmount = 400;
+            if (_stagedOffer.OfferCash > 0)
+            {
+                _paymentIsOffer = true;
+                _paymentDraftAmount = _stagedOffer.OfferCash;
+            }
+            else if (_stagedOffer.DemandCash > 0)
+            {
+                _paymentIsOffer = false;
+                _paymentDraftAmount = _stagedOffer.DemandCash;
+            }
+            else
+            {
+                _paymentIsOffer = true;
+                _paymentDraftAmount = 400;
+            }
+
             paymentsSubPanelRoot.SetActive(true);
             RefreshPaymentsSubPanel();
         }
@@ -1933,10 +2147,37 @@ namespace Apradh.Campaign
         private void HandleSendProposalClicked()
         {
             CampaignFactionData player = factionRoster != null ? factionRoster.GetPlayerFaction() : null;
-            if (player == null || _selectedTarget == null || diplomacyManager == null || !_stagedOffer.HasAnyTerm)
+            if (player == null || _selectedTarget == null || diplomacyManager == null)
             {
                 return;
             }
+
+            if (_isIncomingEnvoyMode && _activeIncomingEnvoy != null)
+            {
+                if (_activeIncomingEnvoy.IsWarDeclarationNotice || _activeIncomingEnvoy.IsCallToArms || !_isCounterOfferMode)
+                {
+                    FinishIncomingEnvoy(true);
+                    return;
+                }
+
+                // Sending Counter-Offer
+                if (!_stagedOffer.HasAnyTerm) return;
+                int turn = turnManager != null ? turnManager.CurrentTurn : 1;
+                CampaignTreatyProposalResult counterRes = diplomacyManager.ExecuteDeal(player, _selectedTarget, _stagedOffer, factionRoster, turn);
+                if (counterRes.Accepted)
+                {
+                    FinishIncomingEnvoy(false);
+                }
+                else
+                {
+                    _lastOutcomeMessage = counterRes.Message;
+                    RefreshSpeechBubble(player, _selectedTarget);
+                    RefreshBottomCenterDock(player);
+                }
+                return;
+            }
+
+            if (!_stagedOffer.HasAnyTerm) return;
 
             int currentTurn = turnManager != null ? turnManager.CurrentTurn : 1;
             CampaignTreatyProposalResult result = diplomacyManager.ExecuteDeal(player, _selectedTarget, _stagedOffer, factionRoster, currentTurn);

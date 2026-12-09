@@ -88,14 +88,7 @@ namespace Apradh.Campaign
 
             CollectMapEntities();
             ProcessAIRecruitmentAndSpawning();
-
-            int currentTurn = turnManager != null ? turnManager.CurrentTurn : 1;
-            yield return EvaluateAIDiplomacyCoroutine(currentTurn);
-
-            if (_aiSquads.Count == 0)
-            {
-                yield break;
-            }
+            CollectMapEntities();
 
             for (int i = 0; i < _aiSquads.Count; i++)
             {
@@ -107,41 +100,66 @@ namespace Apradh.Campaign
 
             _claimedBaseTargets.Clear();
 
-            for (int i = 0; i < _aiSquads.Count; i++)
+            int currentTurn = turnManager != null ? turnManager.CurrentTurn : 1;
+            int newWarsVsPlayer = 0;
+            int offersToPlayerThisTurn = 0;
+            CampaignFactionData player = factionRoster != null ? factionRoster.GetPlayerFaction() : null;
+            CampaignTurnHUD turnHUD = FindFirstObjectByType<CampaignTurnHUD>();
+
+            for (int f = 0; f < _aiFactions.Count; f++)
             {
-                CampaignGangSquad aiSquad = _aiSquads[i];
-                if (aiSquad == null || aiSquad.OwnerFaction == null || aiSquad.UnitRoster.TotalUnitCount <= 0)
+                CampaignFactionData clan = _aiFactions[f];
+                if (clan == null || clan.IsPlayerControlled) continue;
+
+                if (turnHUD != null)
                 {
-                    continue;
+                    turnHUD.SetActiveAITurnFaction(clan.FactionName);
                 }
 
-                AIDecision decision = EvaluateBestDecision(aiSquad);
-                if (decision.TargetType == DecisionTargetType.None)
+                // 1. Diplomacy for THIS faction only
+                EvaluateClanDiplomacy(clan, player, currentTurn, ref newWarsVsPlayer, ref offersToPlayerThisTurn);
+                if (diplomacyManager != null && diplomacyManager.HasPendingEnvoys)
                 {
-                    continue;
+                    yield return ProcessPendingPlayerEnvoysCoroutine(player, currentTurn);
                 }
 
-                if (decision.TargetType == DecisionTargetType.Base && decision.TargetBase != null)
+                // 2. Squad actions for THIS faction only
+                for (int i = 0; i < _aiSquads.Count; i++)
                 {
-                    _claimedBaseTargets.Add(decision.TargetBase);
-                    yield return ExecuteBaseAction(aiSquad, decision.TargetBase);
-                }
-                else if (decision.TargetType == DecisionTargetType.Squad && decision.TargetSquad != null)
-                {
-                    yield return ExecuteSquadIntercept(aiSquad, decision.TargetSquad);
-                }
-                else if (decision.TargetType == DecisionTargetType.ReinforceSquad && decision.TargetSquad != null)
-                {
-                    yield return ExecuteSquadReinforce(aiSquad, decision.TargetSquad);
-                }
-                else if (decision.TargetType == DecisionTargetType.PatrolBase && decision.TargetBase != null)
-                {
-                    yield return ExecutePatrolNearBase(aiSquad, decision.TargetBase);
-                }
+                    CampaignGangSquad aiSquad = _aiSquads[i];
+                    if (aiSquad == null || aiSquad.OwnerFaction != clan || aiSquad.UnitRoster.TotalUnitCount <= 0)
+                    {
+                        continue;
+                    }
 
-                if (postActionDelaySeconds > 0f)
-                {
-                    yield return new WaitForSeconds(postActionDelaySeconds);
+                    AIDecision decision = EvaluateBestDecision(aiSquad);
+                    if (decision.TargetType == DecisionTargetType.None)
+                    {
+                        continue;
+                    }
+
+                    if (decision.TargetType == DecisionTargetType.Base && decision.TargetBase != null)
+                    {
+                        _claimedBaseTargets.Add(decision.TargetBase);
+                        yield return ExecuteBaseAction(aiSquad, decision.TargetBase);
+                    }
+                    else if (decision.TargetType == DecisionTargetType.Squad && decision.TargetSquad != null)
+                    {
+                        yield return ExecuteSquadIntercept(aiSquad, decision.TargetSquad);
+                    }
+                    else if (decision.TargetType == DecisionTargetType.ReinforceSquad && decision.TargetSquad != null)
+                    {
+                        yield return ExecuteSquadReinforce(aiSquad, decision.TargetSquad);
+                    }
+                    else if (decision.TargetType == DecisionTargetType.PatrolBase && decision.TargetBase != null)
+                    {
+                        yield return ExecutePatrolNearBase(aiSquad, decision.TargetBase);
+                    }
+
+                    if (postActionDelaySeconds > 0f)
+                    {
+                        yield return new WaitForSeconds(postActionDelaySeconds);
+                    }
                 }
             }
         }
@@ -221,138 +239,130 @@ namespace Apradh.Campaign
             }
         }
 
-        private IEnumerator EvaluateAIDiplomacyCoroutine(int currentTurn)
+        private void EvaluateClanDiplomacy(
+            CampaignFactionData clan,
+            CampaignFactionData player,
+            int currentTurn,
+            ref int newWarsVsPlayer,
+            ref int offersToPlayerThisTurn)
         {
-            if (diplomacyManager == null)
+            if (diplomacyManager == null || clan == null || clan.IsPlayerControlled)
             {
-                yield break;
+                return;
             }
 
-            int newWarsVsPlayer = 0;
-            int offersToPlayerThisTurn = 0;
-            CampaignFactionData player = factionRoster != null ? factionRoster.GetPlayerFaction() : null;
             IReadOnlyList<CampaignFactionData> known = diplomacyManager.KnownFactions;
+            int ownPower = diplomacyManager.GetFactionPower(clan);
+            int activeWars = diplomacyManager.CountActiveWars(clan);
+            int aggro = diplomacyManager.GetAggressiveness(clan);
+            float aggro01 = Mathf.InverseLerp(-100f, 100f, aggro);
 
-            for (int i = 0; i < _aiFactions.Count; i++)
+            // 1. Seek Peace with AI or Player enemies if losing after at least 3 turns of war
+            if (activeWars > 0)
             {
-                CampaignFactionData clan = _aiFactions[i];
-                if (clan == null || clan.IsPlayerControlled) continue;
-
-                int ownPower = diplomacyManager.GetFactionPower(clan);
-                int activeWars = diplomacyManager.CountActiveWars(clan);
-                int aggro = diplomacyManager.GetAggressiveness(clan);
-                float aggro01 = Mathf.InverseLerp(-100f, 100f, aggro);
-
-                // 1. Seek Peace with AI or Player enemies if losing after at least 3 turns of war
-                if (activeWars > 0)
-                {
-                    float surrenderThreshold = Mathf.Lerp(0.62f, 0.30f, aggro01);
-                    for (int j = 0; j < known.Count; j++)
-                    {
-                        CampaignFactionData enemy = known[j];
-                        if (enemy == null || enemy == clan || diplomacyManager.IsFactionEliminated(enemy)) continue;
-                        if (!diplomacyManager.AreAtWar(clan, enemy)) continue;
-
-                        int turnsAtWar = currentTurn - diplomacyManager.GetStandingTurn(clan, enemy);
-                        int enemyPower = diplomacyManager.GetFactionPower(enemy);
-                        if (turnsAtWar >= 3 && ownPower < enemyPower * surrenderThreshold)
-                        {
-                            if (enemy.IsPlayerControlled)
-                            {
-                                if (offersToPlayerThisTurn < 2)
-                                {
-                                    int sweetener = factionRoster != null && factionRoster.CanAfford(clan, 400) ? 200 : 0;
-                                    diplomacyManager.EnqueuePlayerEnvoy(new CampaignIncomingOffer
-                                    {
-                                        Sender = clan,
-                                        ProposedStanding = CampaignDiplomacyStanding.Neutral,
-                                        OfferCash = sweetener,
-                                        Headline = $"Peace Proposal: {clan.FactionName}",
-                                        SpeechLine = sweetener > 0
-                                            ? $"\"Enough blood has spilled. We offer Rs. {sweetener} for peace between our clans.\""
-                                            : "\"Let us end this war and return to peace.\""
-                                    });
-                                    offersToPlayerThisTurn++;
-                                }
-                            }
-                            else
-                            {
-                                diplomacyManager.MakePeace(clan, enemy, currentTurn);
-                                activeWars = diplomacyManager.CountActiveWars(clan);
-                            }
-                        }
-                    }
-                    continue;
-                }
-
-                // 2. AI <-> AI Treaties & Friendly AI -> Player Treaty Proposals
-                TryFormAITreaties(clan, player, aggro01, currentTurn, ref offersToPlayerThisTurn);
-
-                // 3. Keep opening turns peaceful so factions build up rather than dogpiling Turn 1
-                if (currentTurn < minTurnBeforeAIWar || ownPower < minPowerToDeclareWar)
-                {
-                    continue;
-                }
-
-                float effectiveWarChance = aiWarChancePerTurn * Mathf.Lerp(0.35f, 1.85f, aggro01);
-                if (Random.value > effectiveWarChance)
-                {
-                    continue;
-                }
-
-                // Pick the best Neutral bordering rival weighted by clan Aggressiveness
-                float requiredPowerEdge = Mathf.Lerp(1.38f, 0.92f, aggro01);
-                int maxRelationForWar = Mathf.RoundToInt(Mathf.Lerp(-5f, 22f, aggro01));
-                CampaignFactionData bestTarget = null;
-                float bestTargetScore = float.NegativeInfinity;
-
+                float surrenderThreshold = Mathf.Lerp(0.62f, 0.30f, aggro01);
                 for (int j = 0; j < known.Count; j++)
                 {
-                    CampaignFactionData candidate = known[j];
-                    if (candidate == null || candidate == clan || diplomacyManager.IsFactionEliminated(candidate)) continue;
-                    if (diplomacyManager.GetStanding(clan, candidate) != CampaignDiplomacyStanding.Neutral) continue;
-                    if (candidate.IsPlayerControlled && newWarsVsPlayer >= maxNewWarsAgainstPlayerPerTurn) continue;
-                    if (!diplomacyManager.DoFactionsShareBorder(clan, candidate)) continue;
+                    CampaignFactionData enemy = known[j];
+                    if (enemy == null || enemy == clan || diplomacyManager.IsFactionEliminated(enemy)) continue;
+                    if (!diplomacyManager.AreAtWar(clan, enemy)) continue;
 
-                    int candidatePower = diplomacyManager.GetFactionPower(candidate);
-                    if (ownPower < candidatePower * requiredPowerEdge)
+                    int turnsAtWar = currentTurn - diplomacyManager.GetStandingTurn(clan, enemy);
+                    int enemyPower = diplomacyManager.GetFactionPower(enemy);
+                    if (turnsAtWar >= 3 && ownPower < enemyPower * surrenderThreshold)
                     {
-                        continue;
-                    }
-
-                    int relation = diplomacyManager.GetRelationScore(clan, candidate);
-                    if (relation > maxRelationForWar)
-                    {
-                        continue;
-                    }
-
-                    float powerRatio = ownPower / Mathf.Max(1f, candidatePower);
-                    float score = (powerRatio * 20f) - relation + (aggro * 0.15f);
-                    if (score > bestTargetScore)
-                    {
-                        bestTargetScore = score;
-                        bestTarget = candidate;
+                        if (enemy.IsPlayerControlled)
+                        {
+                            if (offersToPlayerThisTurn < 2)
+                            {
+                                int sweetener = factionRoster != null && factionRoster.CanAfford(clan, 400) ? 200 : 0;
+                                diplomacyManager.EnqueuePlayerEnvoy(new CampaignIncomingOffer
+                                {
+                                    Sender = clan,
+                                    ProposedStanding = CampaignDiplomacyStanding.Neutral,
+                                    OfferCash = sweetener,
+                                    Headline = $"Peace Proposal: {clan.FactionName}",
+                                    SpeechLine = sweetener > 0
+                                        ? $"\"Enough blood has spilled. We offer Rs. {sweetener} for peace between our clans.\""
+                                        : "\"Let us end this war and return to peace.\""
+                                });
+                                offersToPlayerThisTurn++;
+                            }
+                        }
+                        else
+                        {
+                            diplomacyManager.MakePeace(clan, enemy, currentTurn);
+                        }
                     }
                 }
+                return;
+            }
 
-                if (bestTarget != null)
+            // 2. AI <-> AI Treaties & Friendly AI -> Player Treaty Proposals
+            TryFormAITreaties(clan, player, aggro01, currentTurn, ref offersToPlayerThisTurn);
+
+            // 3. Keep opening turns peaceful so factions build up rather than dogpiling Turn 1
+            if (currentTurn < minTurnBeforeAIWar || ownPower < minPowerToDeclareWar)
+            {
+                return;
+            }
+
+            float effectiveWarChance = aiWarChancePerTurn * Mathf.Lerp(0.35f, 1.85f, aggro01);
+            if (Random.value > effectiveWarChance)
+            {
+                return;
+            }
+
+            // Pick the best Neutral bordering rival weighted by clan Aggressiveness
+            float requiredPowerEdge = Mathf.Lerp(1.38f, 0.92f, aggro01);
+            int maxRelationForWar = Mathf.RoundToInt(Mathf.Lerp(-5f, 22f, aggro01));
+            CampaignFactionData bestTarget = null;
+            float bestTargetScore = float.NegativeInfinity;
+
+            for (int j = 0; j < known.Count; j++)
+            {
+                CampaignFactionData candidate = known[j];
+                if (candidate == null || candidate == clan || diplomacyManager.IsFactionEliminated(candidate)) continue;
+                if (diplomacyManager.GetStanding(clan, candidate) != CampaignDiplomacyStanding.Neutral) continue;
+                if (candidate.IsPlayerControlled && newWarsVsPlayer >= maxNewWarsAgainstPlayerPerTurn) continue;
+                if (!diplomacyManager.DoFactionsShareBorder(clan, candidate)) continue;
+
+                int candidatePower = diplomacyManager.GetFactionPower(candidate);
+                if (ownPower < candidatePower * requiredPowerEdge)
                 {
-                    diplomacyManager.DeclareWar(clan, bestTarget, currentTurn, true);
-                    if (bestTarget.IsPlayerControlled)
-                    {
-                        newWarsVsPlayer++;
-                        diplomacyManager.EnqueuePlayerEnvoy(new CampaignIncomingOffer
-                        {
-                            Sender = clan,
-                            IsWarDeclarationNotice = true,
-                            Headline = $"WAR DECLARED: {clan.FactionName}!",
-                            SpeechLine = $"\"{clan.FactionName} has declared war on you and marches on your borders!\""
-                        });
-                    }
+                    continue;
+                }
+
+                int relation = diplomacyManager.GetRelationScore(clan, candidate);
+                if (relation > maxRelationForWar)
+                {
+                    continue;
+                }
+
+                float powerRatio = ownPower / Mathf.Max(1f, candidatePower);
+                float score = (powerRatio * 20f) - relation + (aggro * 0.15f);
+                if (score > bestTargetScore)
+                {
+                    bestTargetScore = score;
+                    bestTarget = candidate;
                 }
             }
 
-            yield return ProcessPendingPlayerEnvoysCoroutine(player, currentTurn);
+            if (bestTarget != null)
+            {
+                diplomacyManager.DeclareWar(clan, bestTarget, currentTurn, true);
+                if (bestTarget.IsPlayerControlled)
+                {
+                    newWarsVsPlayer++;
+                    diplomacyManager.EnqueuePlayerEnvoy(new CampaignIncomingOffer
+                    {
+                        Sender = clan,
+                        IsWarDeclarationNotice = true,
+                        Headline = $"WAR DECLARED: {clan.FactionName}!",
+                        SpeechLine = $"\"{clan.FactionName} has declared war on you and marches on your borders!\""
+                    });
+                }
+            }
         }
 
         private void TryFormAITreaties(

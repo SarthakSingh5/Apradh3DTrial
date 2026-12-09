@@ -42,11 +42,16 @@ namespace Apradh.Campaign
 
         private void Start()
         {
+            CampaignDiplomacyManager diplomacyMgr = CampaignDiplomacyManager.EnsureInstance();
             CampaignDiplomacyPanelUI.EnsureAttached(
                 transform,
                 turnManager,
                 factionRoster,
-                CampaignDiplomacyManager.EnsureInstance());
+                diplomacyMgr);
+            CampaignTurnSummaryUI.EnsureAttached(
+                transform,
+                turnManager,
+                diplomacyMgr);
         }
 
         private void OnEnable()
@@ -122,6 +127,14 @@ namespace Apradh.Campaign
             if (endTurnButton != null)
             {
                 endTurnButton.interactable = false;
+            }
+        }
+
+        public void SetActiveAITurnFaction(string factionName)
+        {
+            if (turnText != null)
+            {
+                turnText.text = string.IsNullOrEmpty(factionName) ? "Rival Turn..." : $"{factionName} Turn...";
             }
         }
 
