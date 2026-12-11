@@ -323,9 +323,9 @@
 
 
 using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.AI;
-using System.Collections.Generic;
 
 public class AiCoverMovement : MonoBehaviour
 {
@@ -369,14 +369,37 @@ public class AiCoverMovement : MonoBehaviour
     [Tooltip("How many times the AI will shoot before moving to flank")]
     public int MaxPeeksBeforeMoving = 3;
 
+    [Header("Flank Reaction")]
+    [Tooltip("How often (seconds) to check if our current cover has been flanked.")]
+    public float FlankCheckInterval = 0.4f;
+    [Range(-1, 1)]
+    [Tooltip("Keep slightly higher than HideSensitivity (e.g. -0.2 vs -0.6) so minor strafing doesn't cause jitter.")]
+    public float FlankBreakSensitivity = -0.2f;
+
+    [Header("Low Cover Settings")]
+    [Tooltip("Height above ground to probe. Hit = High Cover, Miss = Low Cover.")]
+    public float HighCoverCheckHeight = 1.4f;
+    [Tooltip("How far into the obstacle to probe from the cover midpoint.")]
+    public float CoverProbeDistance = 2.0f;
+    public float LowCoverStandingEyeHeight = 1.5f;
+    [Range(0.5f, 0.95f)] public float MinPostureToShoot = 0.75f;
+
+    private bool isCurrentCoverLow = false;
+    private bool isRisingToPeek = false;
+    private bool forceReevaluateCover = false;
+    private int currentPeekCount = 0;
+
     private Dog myDog;
+    private AiFireDirector fireDirector;
 
     public void StartHiding(Dog dog)
     {
         myDog = dog;
+        fireDirector = dog.GetComponent<AiFireDirector>() ?? GetComponent<AiFireDirector>();
         myDog.agent.updateRotation = false; // PERMANENTLY LOCK NAVMESH ROTATION
 
         StopHiding(dog);
+        currentPeekCount = 0;
         movementCoroutine = StartCoroutine(Hide(dog));
         peekCoroutine = StartCoroutine(PeekAtTargetRoutine(dog));
     }
@@ -389,14 +412,33 @@ public class AiCoverMovement : MonoBehaviour
         movementCoroutine = null;
         peekCoroutine = null;
         isPeeking = false;
+        isRisingToPeek = false;
+        isCurrentCoverLow = false;
+        forceReevaluateCover = false;
         dog.npc.inCover = false;
-        
-        // --- NEW: FREE THE COVER WHEN LEAVING STATE ---
+        dog.npc.isCrouching = false;
+
+        if (dog.npc.currentAimMode == AimMode.ForceLower)
+        {
+            dog.npc.currentAimMode = AimMode.AutoCombat;
+        }
+
+        // --- FREE THE COVER WHEN LEAVING STATE ---
         if (currentCover != null && currentCover.Occupant == dog.gameObject)
         {
             currentCover.Occupant = null;
         }
 
+        currentCover = null;
+    }
+
+    private void OnDisable()
+    {
+        // Safety guard: always release reserved cover if NPC dies or gets disabled
+        if (currentCover != null && myDog != null && currentCover.Occupant == myDog.gameObject)
+        {
+            currentCover.Occupant = null;
+        }
         currentCover = null;
     }
 
@@ -409,10 +451,10 @@ public class AiCoverMovement : MonoBehaviour
         {
             if (Colliders[i] != null && Colliders[i].TryGetComponent<CoverSpline>(out var spline))
             {
-                // --- NEW: RESERVATION CHECK ---
+                // --- RESERVATION CHECK ---
                 if (spline.Occupant != null && spline.Occupant != gameObject)
                 {
-                    continue; // Someone else is using this cover, skip it!
+                    continue;
                 }
 
                 // --- TACTICAL MEMORY SYNC ---
@@ -420,7 +462,7 @@ public class AiCoverMovement : MonoBehaviour
                 {
                     if (Vector3.Distance(TargetPosition, failedPlayerPos) < BlacklistResetDistance)
                     {
-                        continue; 
+                        continue;
                     }
                 }
 
@@ -446,7 +488,7 @@ public class AiCoverMovement : MonoBehaviour
 
         if (myDog.npc.inCover)
         {
-            if (isPeeking && myDog.targeting.HasTarget)
+            if ((isPeeking || isRisingToPeek) && myDog.targeting.HasTarget)
             {
                 Vector3 dirToTarget = myDog.targeting.TargetPosition - myDog.npc.transform.position;
                 dirToTarget.y = 0;
@@ -479,11 +521,12 @@ public class AiCoverMovement : MonoBehaviour
 
     private IEnumerator Hide(Dog dog)
     {
-        WaitForSeconds Wait = new WaitForSeconds(Updatefrequency);
+        float checkStep = Mathf.Max(0.1f, FlankCheckInterval);
+        WaitForSeconds flankWait = new WaitForSeconds(checkStep);
 
         while (true)
         {
-            if (isPeeking || !dog.targeting.HasTarget)
+            if (isPeeking || isRisingToPeek || !dog.targeting.HasTarget)
             {
                 yield return null;
                 continue;
@@ -500,10 +543,10 @@ public class AiCoverMovement : MonoBehaviour
             {
                 if (Colliders[i] != null && Colliders[i].TryGetComponent<CoverSpline>(out var spline))
                 {
-                    // --- NEW: THE RESERVATION CHECK ---
+                    // --- RESERVATION CHECK ---
                     if (spline.Occupant != null && spline.Occupant != dog.gameObject)
                     {
-                        continue; // Teammate is already here, skip!
+                        continue;
                     }
 
                     // --- 1. TACTICAL MEMORY CHECK ---
@@ -527,7 +570,7 @@ public class AiCoverMovement : MonoBehaviour
 
                     if (coverAngle > HideSensitivity) continue;
 
-                    Vector3 optimalPt = GetOptimalAnchorPoint(spline, TargetPosition);
+                    Vector3 optimalPt = GetOptimalAnchorPoint(spline, TargetPosition, dog.npc.transform.position);
 
                     if (NavMesh.SamplePosition(optimalPt, out NavMeshHit navHit, 2f, dog.agent.areaMask))
                     {
@@ -549,16 +592,16 @@ public class AiCoverMovement : MonoBehaviour
             {
                 bool isNewCover = (currentCover != bestSpline);
 
-                // --- NEW: RELEASE OLD COVER ---
+                // --- RELEASE OLD COVER ---
                 if (isNewCover && currentCover != null && currentCover.Occupant == dog.gameObject)
                 {
-                    currentCover.Occupant = null; // Free up old wall for teammates
+                    currentCover.Occupant = null;
                 }
 
                 currentCover = bestSpline;
 
-                // --- NEW: CLAIM NEW COVER ---
-                currentCover.Occupant = dog.gameObject; // Lock it down!
+                // --- CLAIM NEW COVER ---
+                currentCover.Occupant = dog.gameObject;
 
                 if (isNewCover)
                 {
@@ -571,58 +614,97 @@ public class AiCoverMovement : MonoBehaviour
                 if (isNewCover || distToSafePoint > 2.0f)
                 {
                     dog.npc.inCover = false;
+                    dog.npc.isCrouching = false;
+                    if (dog.npc.currentAimMode == AimMode.ForceLower)
+                    {
+                        dog.npc.currentAimMode = AimMode.AutoCombat;
+                    }
+
                     dog.npc.SetDestination?.Invoke(safeHidePosition);
 
                     // --- DYNAMIC DANGER ZONE RUNNING LOOP ---
                     float dangerZoneRadius = 6.0f;
-                    
+
                     while (!AgentReachedDestination(dog.agent))
                     {
                         float distToPlayer = Vector3.Distance(dog.npc.transform.position, dog.targeting.TargetPosition);
-                        
+
                         if (distToPlayer <= dangerZoneRadius)
                         {
                             dog.agent.speed = dog.config.walkSpeed;
-                            dog.agent.updateRotation = false; 
+                            dog.agent.updateRotation = false;
                         }
                         else
                         {
                             dog.agent.speed = dog.config.runSpeed;
-                            dog.agent.updateRotation = true; 
+                            dog.agent.updateRotation = true;
                         }
-                        
-                        yield return null; 
+
+                        yield return null;
                     }
                     // -----------------------------------------
 
                     dog.npc.inCover = true;
-                    dog.agent.updateRotation = false; 
+                    dog.agent.updateRotation = false;
+
+                    isCurrentCoverLow = IsLowCover(currentCover, drawDebug: true);
+                    dog.npc.isCrouching = isCurrentCoverLow;
+                    if (isCurrentCoverLow)
+                    {
+                        dog.npc.currentAimMode = AimMode.ForceLower;
+                    }
+
+                    TryTacticalReloadBehindCover(dog);
+                }
+                else if (!isPeeking && !isRisingToPeek)
+                {
+                    isCurrentCoverLow = IsLowCover(currentCover, drawDebug: true);
+                    dog.npc.isCrouching = isCurrentCoverLow;
+                    if (isCurrentCoverLow)
+                    {
+                        dog.npc.currentAimMode = AimMode.ForceLower;
+                    }
                 }
             }
             else
             {
-                // If we couldn't find ANY cover, and we currently own one, release it
                 if (currentCover != null && currentCover.Occupant == dog.gameObject)
                 {
                     currentCover.Occupant = null;
                 }
+                isCurrentCoverLow = false;
                 failedToFindCover = true;
                 dog.npc.inCover = false;
+                dog.npc.isCrouching = false;
+                if (dog.npc.currentAimMode == AimMode.ForceLower)
+                {
+                    dog.npc.currentAimMode = AimMode.AutoCombat;
+                }
             }
 
-            yield return Wait;
+            // --- LIGHTWEIGHT FLANK CHECK LOOP ---
+            float elapsed = 0f;
+            while (elapsed < Updatefrequency)
+            {
+                yield return flankWait;
+                elapsed += checkStep;
+
+                if (forceReevaluateCover || IsCoverFlanked(dog))
+                {
+                    forceReevaluateCover = false;
+                    break;
+                }
+            }
         }
     }
 
     private IEnumerator PeekAtTargetRoutine(Dog dog)
     {
         WaitForSeconds waitBetweenPeeks = new WaitForSeconds(TimeBetweenPeeks);
-        WaitForSeconds peekDuration = new WaitForSeconds(PeekDuration);
-        int currentPeekCount = 0; 
 
         while (true)
         {
-            if (currentCover == null || !dog.npc.inCover || dog.agent.pathPending || failedToFindCover || !dog.targeting.HasTarget)
+            if (currentCover == null || !dog.npc.inCover || dog.agent.pathPending || failedToFindCover || !dog.targeting.HasTarget || IsWeaponReloadingOrEmpty(dog))
             {
                 yield return null;
                 continue;
@@ -630,14 +712,22 @@ public class AiCoverMovement : MonoBehaviour
 
             yield return waitBetweenPeeks;
 
-            if (currentCover == null || !dog.npc.inCover || failedToFindCover || !dog.targeting.HasTarget) continue;
+            if (currentCover == null || !dog.npc.inCover || failedToFindCover || !dog.targeting.HasTarget || IsWeaponReloadingOrEmpty(dog)) continue;
 
+            // --- LOW COVER POP-UP PEEK (Completely isolated from High Cover) ---
+            if (isCurrentCoverLow)
+            {
+                yield return HandleLowCoverPeek(dog);
+                continue;
+            }
+
+            // --- HIGH COVER SIDE-STEP PEEK (Original Untouched Math + Working-Node Re-Anchor) ---
             Vector3 TargetPosition = dog.targeting.TargetPosition;
             Vector3 targetEyeLevel = TargetPosition + Vector3.up * 1.5f;
 
             Vector3 node0 = currentCover.GetWorldPoint(0);
             Vector3 node1 = currentCover.GetWorldPoint(1);
-            
+
             Vector3 coverDirection = (node1 - node0).normalized;
 
             Vector3 normal0 = currentCover.GetSplineNormalWorld(0);
@@ -654,11 +744,11 @@ public class AiCoverMovement : MonoBehaviour
 
             Vector3 eyeLevel0 = peekPos0 + Vector3.up * 1.5f;
             Vector3 eyeLevel1 = peekPos1 + Vector3.up * 1.5f;
-            
+
             Vector3 nodeEye0 = node0 + Vector3.up * 1.5f;
             Vector3 nodeEye1 = node1 + Vector3.up * 1.5f;
 
-            float checkRadius = 0.25f; 
+            float checkRadius = 0.25f;
 
             bool step0IsClear = !Physics.Raycast(nodeEye0, (eyeLevel0 - nodeEye0).normalized, Vector3.Distance(nodeEye0, eyeLevel0), VisionBlockingLayers);
             bool step1IsClear = !Physics.Raycast(nodeEye1, (eyeLevel1 - nodeEye1).normalized, Vector3.Distance(nodeEye1, eyeLevel1), VisionBlockingLayers);
@@ -714,14 +804,13 @@ public class AiCoverMovement : MonoBehaviour
                 dog.npc.SetDestination?.Invoke(peekHit.position);
                 yield return new WaitUntil(() => AgentReachedDestination(dog.agent));
 
-                
+                fireDirector?.NotifyPeekStarted();
                 Debug.DrawLine(dog.transform.position + Vector3.up * 1.5f, dog.targeting.TargetPosition, Color.red, 2.0f);
 
-                yield return peekDuration;
+                yield return WaitPeekWindow(dog, PeekDuration);
 
-                if(!dog.targeting.TargetInSight)
+                if (!dog.targeting.TargetInSight && !IsWeaponReloadingOrEmpty(dog))
                 {
-                    // Debug.Log("Peek failed");
                     failedToFindCover = true;
                 }
 
@@ -729,13 +818,14 @@ public class AiCoverMovement : MonoBehaviour
                 yield return new WaitUntil(() => AgentReachedDestination(dog.agent));
 
                 isPeeking = false;
+                TryTacticalReloadBehindCover(dog);
 
                 currentPeekCount++;
                 if (currentPeekCount >= MaxPeeksBeforeMoving)
                 {
-                    blacklistedCovers[currentCover] = TargetPosition; 
-                    failedToFindCover = true; 
-                    currentPeekCount = 0; 
+                    blacklistedCovers[currentCover] = TargetPosition;
+                    failedToFindCover = true;
+                    currentPeekCount = 0;
                 }
             }
             else
@@ -745,16 +835,211 @@ public class AiCoverMovement : MonoBehaviour
         }
     }
 
-    private Vector3 GetOptimalAnchorPoint(CoverSpline spline, Vector3 targetPos)
+    private IEnumerator HandleLowCoverPeek(Dog dog)
+    {
+        float eyeHeight = (LowCoverStandingEyeHeight > 0.1f) ? LowCoverStandingEyeHeight : 1.5f;
+        Vector3 targetPosition = dog.targeting.TargetPosition;
+        Vector3 targetEyeLevel = targetPosition + Vector3.up * eyeHeight;
+        Vector3 standingEyePos = dog.npc.transform.position + Vector3.up * eyeHeight;
+
+        float checkRadius = 0.2f;
+        Vector3 dirToTarget = targetEyeLevel - standingEyePos;
+        float distToTarget = dirToTarget.magnitude;
+        float losDist = Mathf.Max(0.1f, distToTarget - 0.75f);
+
+        bool canSeeOverCover = !Physics.SphereCast(
+            standingEyePos,
+            checkRadius,
+            dirToTarget / Mathf.Max(distToTarget, 0.001f),
+            out _,
+            losDist,
+            VisionBlockingLayers,
+            QueryTriggerInteraction.Ignore
+        );
+
+        if (!canSeeOverCover)
+        {
+            blacklistedCovers[currentCover] = targetPosition;
+            failedToFindCover = true;
+            yield return null;
+            yield break;
+        }
+
+        // Stand up and turn toward target before firing
+        isRisingToPeek = true;
+        dog.npc.isCrouching = false;
+        dog.npc.currentAimMode = AimMode.AutoCombat;
+
+        float riseTimer = 0f;
+        while (dog.npc.currentPosture < MinPostureToShoot && riseTimer < 1.0f)
+        {
+            if (!dog.npc.inCover || !dog.targeting.HasTarget || IsWeaponReloadingOrEmpty(dog))
+            {
+                isRisingToPeek = false;
+                dog.npc.isCrouching = true;
+                dog.npc.currentAimMode = AimMode.ForceLower;
+                yield break;
+            }
+            riseTimer += Time.deltaTime;
+            yield return null;
+        }
+
+        isRisingToPeek = false;
+
+        if (!dog.npc.inCover || !dog.targeting.HasTarget)
+        {
+            yield break;
+        }
+
+        // Open fire window
+        isPeeking = true;
+        fireDirector?.NotifyPeekStarted();
+        Debug.DrawLine(standingEyePos, targetEyeLevel, Color.yellow, 2.0f);
+        yield return WaitPeekWindow(dog, PeekDuration);
+
+        if (!dog.targeting.TargetInSight && !IsWeaponReloadingOrEmpty(dog))
+        {
+            failedToFindCover = true;
+        }
+
+        // Duck back down behind low cover and reload if low on ammo
+        isPeeking = false;
+        dog.npc.isCrouching = true;
+        dog.npc.currentAimMode = AimMode.ForceLower;
+        TryTacticalReloadBehindCover(dog);
+
+        currentPeekCount++;
+        if (currentPeekCount >= MaxPeeksBeforeMoving)
+        {
+            blacklistedCovers[currentCover] = targetPosition;
+            failedToFindCover = true;
+            currentPeekCount = 0;
+        }
+    }
+
+    private bool IsWeaponReloadingOrEmpty(Dog dog)
+    {
+        if (dog.npc.weapon == null) return false;
+        return dog.npc.weapon.state.isReloading || dog.npc.weapon.state.currAmmo <= 0f;
+    }
+
+    private void TryTacticalReloadBehindCover(Dog dog)
+    {
+        if (dog.npc.weapon == null || dog.npc.weapon.shooter == null) return;
+
+        FireModeState state = dog.npc.weapon.state;
+        Shooter shooter = dog.npc.weapon.shooter;
+
+        if (state.isReloading || shooter.magSize <= 0) return;
+
+        float ammoRatio = state.currAmmo / shooter.magSize;
+        if (ammoRatio <= shooter.aiTacticalReloadThreshold)
+        {
+            dog.npc.TryReload?.Invoke();
+        }
+    }
+
+    private IEnumerator WaitPeekWindow(Dog dog, float duration)
+    {
+        float timer = 0f;
+        while (timer < duration)
+        {
+            // Cut peek short and duck back into cover immediately if gun runs dry
+            if (!dog.npc.inCover || !dog.targeting.HasTarget || IsWeaponReloadingOrEmpty(dog))
+            {
+                yield break;
+            }
+            timer += Time.deltaTime;
+            yield return null;
+        }
+    }
+
+    // Optional: call this from your NPC health/damage script when hit behind cover
+    public void OnTakeDamageInCover()
+    {
+        if (myDog != null && myDog.npc.inCover && !isPeeking && !isRisingToPeek)
+        {
+            if (currentCover != null && myDog.targeting.HasTarget)
+            {
+                blacklistedCovers[currentCover] = myDog.targeting.TargetPosition;
+            }
+            forceReevaluateCover = true;
+        }
+    }
+
+    private bool IsCoverFlanked(Dog dog)
+    {
+        if (currentCover == null || !dog.npc.inCover || !dog.targeting.HasTarget)
+        {
+            return false;
+        }
+
+        Vector3 targetPos = dog.targeting.TargetPosition;
+
+        // 1. Enemy rushed inside minimum safe distance
+        if (Vector3.Distance(currentCover.transform.position, targetPos) < MinTargetDistance)
+        {
+            return true;
+        }
+
+        // 2. Enemy moved around to the side or behind our wall
+        Vector3 dirToTarget = (targetPos - currentCover.transform.position).normalized;
+        float coverAngle = Vector3.Dot(currentCover.transform.forward, dirToTarget);
+
+        return coverAngle > FlankBreakSensitivity;
+    }
+
+    private bool IsLowCover(CoverSpline spline, bool drawDebug = false)
+    {
+        // Hide() guarantees spline.transform.forward points away from the enemy (safe side)
+        Vector3 safeSideDir = spline.transform.forward;
+        safeSideDir.y = 0f;
+        if (safeSideDir.sqrMagnitude < 0.001f) return false;
+        safeSideDir.Normalize();
+
+        Vector3 intoWallDir = -safeSideDir;
+        Vector3 midPoint = Vector3.Lerp(spline.GetWorldPoint(0), spline.GetWorldPoint(1), 0.5f);
+
+        // Start 0.4m out on the safe side and probe straight into the obstacle at 1.4m height
+        Vector3 rayOrigin = midPoint + (Vector3.up * HighCoverCheckHeight) + (safeSideDir * 0.4f);
+
+        bool blockedAtHighHeight = Physics.Raycast(
+            rayOrigin,
+            intoWallDir,
+            CoverProbeDistance,
+            VisionBlockingLayers,
+            QueryTriggerInteraction.Ignore
+        );
+
+        if (drawDebug)
+        {
+            // Red = High Cover detected, Green = Low Cover detected
+            Debug.DrawRay(rayOrigin, intoWallDir * CoverProbeDistance, blockedAtHighHeight ? Color.red : Color.green, 2.0f);
+        }
+
+        return !blockedAtHighHeight;
+    }
+
+    private Vector3 GetOptimalAnchorPoint(CoverSpline spline, Vector3 targetPos, Vector3 npcPos)
     {
         Vector3 node0 = spline.GetWorldPoint(0);
         Vector3 node1 = spline.GetWorldPoint(1);
-        Vector3 coverDirection = (node1 - node0).normalized;
+        Vector3 wallVec = node1 - node0;
+        float wallLength = wallVec.magnitude;
+        if (wallLength < 0.01f) return node0;
 
+        Vector3 coverDirection = wallVec / wallLength;
+
+        if (IsLowCover(spline))
+        {
+            float margin = Mathf.Min(0.5f, wallLength * 0.4f);
+            float proj = Mathf.Clamp(Vector3.Dot(npcPos - node0, coverDirection), margin, wallLength - margin);
+            return node0 + (coverDirection * proj);
+        }
+
+        // Original High Cover corner anchor
         float dist0 = Vector3.Distance(node0, targetPos);
         float dist1 = Vector3.Distance(node1, targetPos);
-
-        float wallLength = Vector3.Distance(node0, node1);
         float insetBuffer = Mathf.Min(0.2f, wallLength * 0.25f);
 
         if (dist0 < dist1)

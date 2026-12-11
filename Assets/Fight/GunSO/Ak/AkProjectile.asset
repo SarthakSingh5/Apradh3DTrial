@@ -13,14 +13,13 @@ MonoBehaviour:
   m_Name: AkProjectile
   m_EditorClassIdentifier: 
   weaponType: 1
-  MaxRange: 30
-  HitImpulse: 200
-  Damage: 10
+  MaxRange: 70
+  HitImpulse: 240
+  Damage: 24
   DamageRandom: 5
   muzzle: {fileID: 6945981380198580026, guid: 0f3ec2894caf26a4c8be4f98240c5994, type: 3}
-  MuzzleFlashFX: {fileID: 198023787511421944, guid: f8a36727eb20b45369ba752e0a52dab6, type: 3}
   bullet: {fileID: 8521785065109197422, guid: 89fd50d691cbc4045aa02080e5adef3a, type: 3}
-  bulletVelocity: 500
+  bulletVelocity: 95
   bulletsPerShot: 1
   HitMask:
     serializedVersion: 2
@@ -34,8 +33,28 @@ MonoBehaviour:
   releaseSlideSound: {fileID: 8300000, guid: 10d9312ce26cb394381649fa48f4330b, type: 3}
   volume: 1
   pitchRandomness: 0.05
-  spreadMultiplier: 1
-  bloomPerShot: 0.7
-  bloomRecoveryRate: 8
-  reloadDuration: 2
+  spreadMultiplier: 2
+  bloomPerShot: 0.45
+  bloomRecoveryRate: 7
+  reloadDuration: 2.4
   magSize: 30
+  aiCloseRange: 12
+  aiLongRange: 35
+  aiCloseMinShots: 5
+  aiCloseMaxShots: 8
+  aiFarMinShots: 2
+  aiFarMaxShots: 4
+  aiExtraShotDelayMin: 0
+  aiExtraShotDelayMax: 0
+  aiAimSettleMin: 0.22
+  aiAimSettleMax: 0.38
+  aiBurstPauseMin: 1.8
+  aiBurstPauseMax: 3.4
+  aiOpeningBloom: 1.5
+  aiAccurateBloom: 0.3
+  aiShotsToDialIn: 3
+  aiRecoilClimbPerShot: 0.18
+  aiMaxRecoilBloom: 2.6
+  aiTacticalReloadThreshold: 0.3
+  aiPanicMaxShots: 16
+  aiPanicPause: 1

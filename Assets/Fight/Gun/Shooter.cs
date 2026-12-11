@@ -74,6 +74,41 @@ public class Shooter : ScriptableObject
     public float reloadDuration = 2f;
     public int magSize = 30;
 
+
+
+    [Header("AI Fire Pattern")]
+    public float aiCloseRange = 10f;
+    public float aiLongRange = 30f;
+
+    public int aiCloseMinShots = 4;
+    public int aiCloseMaxShots = 8;
+    public int aiFarMinShots = 2;
+    public int aiFarMaxShots = 4;
+
+    [Tooltip("0 for full-auto (AR/SMG). Set 0.15 - 0.38 for human semi-auto taps (Pistol/Shotgun).")]
+    public float aiExtraShotDelayMin = 0f;
+    public float aiExtraShotDelayMax = 0f;
+
+    [Tooltip("Split-second aim settle after popping out of cover before shot 1.")]
+    public float aiAimSettleMin = 0.18f;
+    public float aiAimSettleMax = 0.35f;
+    public float aiBurstPauseMin = 1.8f;
+    public float aiBurstPauseMax = 3.8f;
+
+    [Header("AI Accuracy Bloom Curve")]
+    public float aiOpeningBloom = 1.4f;
+    public float aiAccurateBloom = 0.25f;
+    public int aiShotsToDialIn = 3;
+    public float aiRecoilClimbPerShot = 0.12f;
+    public float aiMaxRecoilBloom = 2.2f;
+
+    [Header("AI Tactical Reload & Panic")]
+    [Range(0f, 0.8f)]
+    [Tooltip("Reload behind cover when remaining ammo drops to this % of magSize.")]
+    public float aiTacticalReloadThreshold = 0.35f;
+    public int aiPanicMaxShots = 18;
+    public float aiPanicPause = 0.9f;
+
     
     public virtual void Shoot(Transform muzzle, float bloom, Transform ownerTransform)
     {

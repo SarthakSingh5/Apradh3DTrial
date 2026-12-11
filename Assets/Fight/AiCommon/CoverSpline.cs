@@ -1,15 +1,22 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-public enum CoverHeight { Low, High }
+public enum CoverHeight
+{
+    High,
+    Low
+}
 
 public class CoverSpline : MonoBehaviour
 {
-    // --- NEW: The Reservation Lock ---
+    // --- The Reservation Lock ---
     [Tooltip("Tracks which AI currently owns this cover so they don't stack.")]
-    public GameObject Occupant = null; 
+    public GameObject Occupant = null;
 
     [Header("Cover Settings")]
+    [Tooltip("When enabled, AI raycasts at high-cover height to auto-detect High vs Low cover.")]
+    public bool autoDetectHeight = true;
+    [Tooltip("Used as a manual override only when autoDetectHeight is unchecked.")]
     public CoverHeight heightType = CoverHeight.High;
 
     [Header("Spline Data (Local Space)")]
@@ -36,7 +43,7 @@ public class CoverSpline : MonoBehaviour
         // Find the direction of the track segment, then convert it to world space
         Vector3 localTangent = (localSplinePoints[index + 1] - localSplinePoints[index]).normalized;
         Vector3 worldTangent = transform.TransformDirection(localTangent);
-        
+
         // Cross product with 'Up' gives us the outward-facing perpendicular normal
         return Vector3.Cross(worldTangent, Vector3.up).normalized;
     }
@@ -46,20 +53,24 @@ public class CoverSpline : MonoBehaviour
     {
         if (localSplinePoints == null || localSplinePoints.Count < 2) return;
 
-        // Blue for High Cover, Yellow for Low Cover
-        Gizmos.color = heightType == CoverHeight.High ? Color.blue : Color.yellow;
+        // Cyan for Auto, Blue for manual High Cover, Yellow for manual Low Cover
+        Color railColor = autoDetectHeight
+            ? Color.cyan
+            : (heightType == CoverHeight.High ? Color.blue : Color.yellow);
+
+        Gizmos.color = railColor;
 
         for (int i = 0; i < localSplinePoints.Count; i++)
         {
             Vector3 worldPt = GetWorldPoint(i);
-            
+
             // Draw the track node
             Gizmos.DrawSphere(worldPt, 0.1f);
 
             if (i < localSplinePoints.Count - 1)
             {
                 Vector3 nextWorldPt = GetWorldPoint(i + 1);
-                
+
                 // Draw the rail connecting the nodes
                 Gizmos.DrawLine(worldPt, nextWorldPt);
 
@@ -67,9 +78,9 @@ public class CoverSpline : MonoBehaviour
                 Vector3 midPoint = Vector3.Lerp(worldPt, nextWorldPt, 0.5f);
                 Gizmos.color = Color.red;
                 Gizmos.DrawRay(midPoint, GetSplineNormalWorld(i) * 0.5f);
-                
+
                 // Reset color for the next rail segment
-                Gizmos.color = heightType == CoverHeight.High ? Color.blue : Color.yellow;
+                Gizmos.color = railColor;
             }
         }
     }

@@ -13,14 +13,13 @@ MonoBehaviour:
   m_Name: PistolProjectile
   m_EditorClassIdentifier: 
   weaponType: 2
-  MaxRange: 30
-  HitImpulse: 200
-  Damage: 10
-  DamageRandom: 5
+  MaxRange: 35
+  HitImpulse: 120
+  Damage: 18
+  DamageRandom: 4
   muzzle: {fileID: 0}
-  MuzzleFlashFX: {fileID: 0}
   bullet: {fileID: 8521785065109197422, guid: 89fd50d691cbc4045aa02080e5adef3a, type: 3}
-  bulletVelocity: 100
+  bulletVelocity: 65
   bulletsPerShot: 1
   HitMask:
     serializedVersion: 2
@@ -32,10 +31,30 @@ MonoBehaviour:
   magOutSound: {fileID: 8300000, guid: a36e0eed39039a445a9b56fc71c580f8, type: 3}
   magInSound: {fileID: 8300000, guid: bb3b7de9239099f4096ccd89433ea7a6, type: 3}
   releaseSlideSound: {fileID: 8300000, guid: a3093a2b113a4ab44b78e688f6eab9fa, type: 3}
-  volume: 1
-  pitchRandomness: 0.05
-  spreadMultiplier: 2
-  bloomPerShot: 0.5
-  bloomRecoveryRate: 8
-  reloadDuration: 2
-  magSize: 8
+  volume: 0.85
+  pitchRandomness: 0.06
+  spreadMultiplier: 1.5
+  bloomPerShot: 0.35
+  bloomRecoveryRate: 9
+  reloadDuration: 1.6
+  magSize: 15
+  aiCloseRange: 8
+  aiLongRange: 22
+  aiCloseMinShots: 3
+  aiCloseMaxShots: 5
+  aiFarMinShots: 1
+  aiFarMaxShots: 2
+  aiExtraShotDelayMin: 0.14
+  aiExtraShotDelayMax: 0.34
+  aiAimSettleMin: 0.16
+  aiAimSettleMax: 0.3
+  aiBurstPauseMin: 1.2
+  aiBurstPauseMax: 2.4
+  aiOpeningBloom: 1.1
+  aiAccurateBloom: 0.25
+  aiShotsToDialIn: 2
+  aiRecoilClimbPerShot: 0.14
+  aiMaxRecoilBloom: 1.6
+  aiTacticalReloadThreshold: 0.25
+  aiPanicMaxShots: 8
+  aiPanicPause: 0.8

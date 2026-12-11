@@ -36,75 +36,75 @@ public class NpcAnimator : NpcComponent
         npc.anim.SetFloat("Turn", Mathf.Lerp(currentAnimTurn, turnParam, Time.deltaTime * 1f));
 
         // --- 3. POSTURE (Dynamic Human Movement) ---
-        targetPosture = 1.0f; 
-        
+        targetPosture = 1.0f;
+
         // 1. Natural human hunch when running or aiming
         if (forwardSpeed > 3f || npc.Aiming)
         {
-            targetPosture = 0.85f; 
+            targetPosture = 0.85f;
         }
 
-        // Check if this character is the player
         bool isPlayer = npc.controller is PlayerController;
 
         // 2. Evaluate Pressure (ONLY FOR AI)
-        // The player retains full manual control of their posture.
         if (!isPlayer)
         {
             if (npc.combatPressure > 0.5f)
             {
                 lockedPosture = 0.2f; // Hard duck
-                postureHoldTimer = 3.0f; // Sustain for 3 seconds
+                postureHoldTimer = 3.0f;
             }
             else if (npc.combatPressure > 0.1f && lockedPosture > 0.2f)
             {
                 lockedPosture = 0.5f; // Moderate flinch
-                
-                if (postureHoldTimer < 1.5f) 
+                if (postureHoldTimer < 1.5f)
                 {
-                    postureHoldTimer = 1.5f; 
+                    postureHoldTimer = 1.5f;
                 }
             }
         }
 
-        // 3. Apply the Sustain Timer (Also bypassed for the player)
+        // 3. Apply the Sustain Timer (Bypassed for player)
         if (postureHoldTimer > 0f && !isPlayer)
         {
             postureHoldTimer -= Time.deltaTime;
-            targetPosture = lockedPosture; 
+            targetPosture = lockedPosture;
         }
         else
         {
-            lockedPosture = 1.0f; 
+            lockedPosture = 1.0f;
         }
 
-        // 4. Manual Overrides (Cover / Ducking - Applies to both AI and Player)
-        // if (npc.inCover || npc.currentAimMode == AimMode.ForceLower)
-        // {
-        //     targetPosture = 0.0f; 
-        // }
-
+        // Stand back up when not aiming (clears combat hunch/flinch out of combat)
         if (!npc.Aiming)
         {
-            targetPosture=1f;
+            targetPosture = 1.0f;
         }
 
-        // 5. Asymmetric Lerp (Fast drop, smooth rise)
-        float postureLerpSpeed = (targetPosture < currentPosture) ? 15f : 4f;
+        // 4. Final Override: Low Cover / Manual Crouch ALWAYS wins
+        if (npc.isCrouching)
+        {
+            targetPosture = 0.0f;
+        }
+
+        // 5. Asymmetric Lerp (Fast drop, responsive rise)
+        // Note: 4f takes ~0.55s to rise from 0 to 0.85; bump to 6f-7f if pop-up feels sluggish
+        float postureLerpSpeed = (targetPosture < currentPosture) ? 15f : 6f;
 
         currentPosture = Mathf.Lerp(currentPosture, targetPosture, Time.deltaTime * postureLerpSpeed);
+        npc.currentPosture = currentPosture;
         npc.anim.SetFloat("Posture", currentPosture);
 
         // --- 4. RELAXATION ---
-        bool isStill = Mathf.Abs(forwardSpeed) < 0.1f && Mathf.Abs(rightSpeed) < 0.1f && turnParam < 0.1f;
+        bool isStill = Mathf.Abs(forwardSpeed) < 0.1f && Mathf.Abs(rightSpeed) < 0.1f && Mathf.Abs(turnParam) < 0.1f;
 
-        if (isStill && currentPosture == 0f) 
+        if (isStill && currentPosture < 0.05f)
         {
             timeAtRest += Time.deltaTime;
         }
         else
         {
-            timeAtRest = 0f; 
+            timeAtRest = 0f;
         }
 
         float relaxationParam = Mathf.Clamp01(timeAtRest);

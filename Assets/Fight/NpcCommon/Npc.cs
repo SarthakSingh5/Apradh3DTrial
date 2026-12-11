@@ -26,6 +26,8 @@ public class Npc : MonoBehaviour
     public bool canTurn = true;
     public bool canMove = false;
     public bool inCover = false;
+    public bool isCrouching = false;
+    [HideInInspector] public float currentPosture = 1.0f;
 
     public Vector3 SensorPosition
     {

@@ -83,7 +83,7 @@ MonoBehaviour:
   npc: {fileID: 0}
   dog: {fileID: 0}
   shooter: {fileID: 11400000, guid: 46907cc1e78deb74e8eb7a5c4e1c5a68, type: 2}
-  fireMode: {fileID: 11400000, guid: d39a420ce004fec46b2e15eb55568763, type: 2}
+  fireMode: {fileID: 11400000, guid: 6a2e74e0dce269b4a96d27838e15fe40, type: 2}
   muzzle: {fileID: 4367554751024113956}
   muzzleFlashParticles: {fileID: 1992754983248675625}
   state:

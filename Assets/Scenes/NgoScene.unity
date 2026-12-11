@@ -186,6 +186,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   Occupant: {fileID: 0}
+  autoDetectHeight: 1
   heightType: 1
   localSplinePoints:
   - {x: 0.3881684, y: 0, z: 0.000041604042}
@@ -527,6 +528,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   Occupant: {fileID: 0}
+  autoDetectHeight: 1
   heightType: 1
   localSplinePoints:
   - {x: 1.0199586, y: 0, z: -0.00000011920929}
@@ -763,6 +765,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   Occupant: {fileID: 0}
+  autoDetectHeight: 1
   heightType: 1
   localSplinePoints:
   - {x: 3.349976, y: 0, z: -0.00000047683716}
@@ -1091,6 +1094,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   Occupant: {fileID: 0}
+  autoDetectHeight: 1
   heightType: 1
   localSplinePoints:
   - {x: 1.7649539, y: 0, z: 0.00000023841858}
@@ -1492,6 +1496,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   Occupant: {fileID: 0}
+  autoDetectHeight: 1
   heightType: 1
   localSplinePoints:
   - {x: 1.1849977, y: 0, z: -0.00000011920929}
@@ -1563,6 +1568,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   Occupant: {fileID: 0}
+  autoDetectHeight: 1
   heightType: 1
   localSplinePoints:
   - {x: 1.7649994, y: 0, z: 0}
@@ -1896,6 +1902,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   Occupant: {fileID: 0}
+  autoDetectHeight: 1
   heightType: 1
   localSplinePoints:
   - {x: 2.5149539, y: 0, z: 0.00000023841858}
@@ -1967,6 +1974,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   Occupant: {fileID: 0}
+  autoDetectHeight: 1
   heightType: 1
   localSplinePoints:
   - {x: 1.2649994, y: 0, z: 0}
@@ -2038,6 +2046,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   Occupant: {fileID: 0}
+  autoDetectHeight: 1
   heightType: 1
   localSplinePoints:
   - {x: 6.185013, y: 0, z: 0}
@@ -2178,6 +2187,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   Occupant: {fileID: 0}
+  autoDetectHeight: 1
   heightType: 1
   localSplinePoints:
   - {x: 1.9349978, y: 0, z: -0.00000023841858}
@@ -2249,6 +2259,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   Occupant: {fileID: 0}
+  autoDetectHeight: 1
   heightType: 1
   localSplinePoints:
   - {x: 2.6849978, y: 0, z: -0.00000023841858}
@@ -2575,6 +2586,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   Occupant: {fileID: 0}
+  autoDetectHeight: 1
   heightType: 1
   localSplinePoints:
   - {x: 1.1849977, y: 0, z: -0.00000011920929}
@@ -2646,6 +2658,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   Occupant: {fileID: 0}
+  autoDetectHeight: 1
   heightType: 1
   localSplinePoints:
   - {x: 0.3500061, y: 0, z: 0}
@@ -2782,6 +2795,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   Occupant: {fileID: 0}
+  autoDetectHeight: 1
   heightType: 1
   localSplinePoints:
   - {x: 1.5150146, y: 0, z: 0}
@@ -2853,6 +2867,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   Occupant: {fileID: 0}
+  autoDetectHeight: 1
   heightType: 1
   localSplinePoints:
   - {x: 0.76495373, y: 0, z: 0.00000011920929}
@@ -2965,6 +2980,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   Occupant: {fileID: 0}
+  autoDetectHeight: 1
   heightType: 1
   localSplinePoints:
   - {x: 3.4350128, y: 0, z: 0}
@@ -3291,6 +3307,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   Occupant: {fileID: 0}
+  autoDetectHeight: 1
   heightType: 1
   localSplinePoints:
   - {x: 35.765, y: 0, z: 0}
@@ -3362,6 +3379,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   Occupant: {fileID: 0}
+  autoDetectHeight: 1
   heightType: 1
   localSplinePoints:
   - {x: 1.9299929, y: 0, z: 0.00000023841858}
@@ -3523,6 +3541,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   Occupant: {fileID: 0}
+  autoDetectHeight: 1
   heightType: 1
   localSplinePoints:
   - {x: 0.9349977, y: 0, z: -0.00000011920929}
@@ -3759,6 +3778,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   Occupant: {fileID: 0}
+  autoDetectHeight: 1
   heightType: 1
   localSplinePoints:
   - {x: 0.43499756, y: 0, z: 0}
@@ -4812,6 +4832,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   Occupant: {fileID: 0}
+  autoDetectHeight: 1
   heightType: 1
   localSplinePoints:
   - {x: 0.43493658, y: 0, z: 0.000000059604645}
@@ -4883,6 +4904,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   Occupant: {fileID: 0}
+  autoDetectHeight: 1
   heightType: 1
   localSplinePoints:
   - {x: 1.1850128, y: 0, z: 0}
@@ -4954,6 +4976,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   Occupant: {fileID: 0}
+  autoDetectHeight: 1
   heightType: 1
   localSplinePoints:
   - {x: 1.1849977, y: 0, z: -0.00000011920929}
@@ -5666,6 +5689,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   Occupant: {fileID: 0}
+  autoDetectHeight: 1
   heightType: 1
   localSplinePoints:
   - {x: 1.7650146, y: 0, z: 0}
@@ -5849,6 +5873,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   Occupant: {fileID: 0}
+  autoDetectHeight: 1
   heightType: 1
   localSplinePoints:
   - {x: 2.4349368, y: 0, z: 0.00000023841858}
@@ -5920,6 +5945,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   Occupant: {fileID: 0}
+  autoDetectHeight: 1
   heightType: 1
   localSplinePoints:
   - {x: 1.5200043, y: 0, z: 0}
@@ -5991,6 +6017,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   Occupant: {fileID: 0}
+  autoDetectHeight: 1
   heightType: 1
   localSplinePoints:
   - {x: 4.935013, y: 0, z: 0}
@@ -47141,6 +47168,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   Occupant: {fileID: 0}
+  autoDetectHeight: 1
   heightType: 1
   localSplinePoints:
   - {x: 1.6799929, y: 0, z: 0.00000023841858}
@@ -47212,6 +47240,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   Occupant: {fileID: 0}
+  autoDetectHeight: 1
   heightType: 1
   localSplinePoints:
   - {x: 2.9349978, y: 0, z: -0.00000023841858}
@@ -47283,6 +47312,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   Occupant: {fileID: 0}
+  autoDetectHeight: 1
   heightType: 1
   localSplinePoints:
   - {x: 5.429993, y: 0, z: 0.00000047683716}
@@ -47354,6 +47384,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   Occupant: {fileID: 0}
+  autoDetectHeight: 1
   heightType: 1
   localSplinePoints:
   - {x: 1.1870563, y: 0, z: -0.000006198883}
@@ -47430,6 +47461,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   Occupant: {fileID: 0}
+  autoDetectHeight: 1
   heightType: 1
   localSplinePoints:
   - {x: 1.6590781, y: 0, z: -0.0000243932}
@@ -47501,6 +47533,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   Occupant: {fileID: 0}
+  autoDetectHeight: 1
   heightType: 1
   localSplinePoints:
   - {x: 2.600006, y: 0, z: 0}
@@ -47572,6 +47605,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   Occupant: {fileID: 0}
+  autoDetectHeight: 1
   heightType: 1
   localSplinePoints:
   - {x: 1.0149994, y: 0, z: 0}
@@ -47643,6 +47677,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   Occupant: {fileID: 0}
+  autoDetectHeight: 1
   heightType: 1
   localSplinePoints:
   - {x: 1.7649994, y: 0, z: 0}
@@ -47714,6 +47749,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   Occupant: {fileID: 0}
+  autoDetectHeight: 1
   heightType: 1
   localSplinePoints:
   - {x: 6.2649546, y: 0, z: -0.0000009536743}
@@ -48153,6 +48189,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   Occupant: {fileID: 0}
+  autoDetectHeight: 1
   heightType: 1
   localSplinePoints:
   - {x: 1.2650146, y: 0, z: 0}
@@ -48389,6 +48426,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   Occupant: {fileID: 0}
+  autoDetectHeight: 1
   heightType: 1
   localSplinePoints:
   - {x: 0.43499756, y: 0, z: 0}
@@ -48460,6 +48498,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   Occupant: {fileID: 0}
+  autoDetectHeight: 1
   heightType: 1
   localSplinePoints:
   - {x: 1.6000061, y: 0, z: 0}
@@ -48531,6 +48570,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   Occupant: {fileID: 0}
+  autoDetectHeight: 1
   heightType: 1
   localSplinePoints:
   - {x: 5.180008, y: 0, z: 0}
@@ -48602,6 +48642,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   Occupant: {fileID: 0}
+  autoDetectHeight: 1
   heightType: 1
   localSplinePoints:
   - {x: 2.7649539, y: 0, z: -0.00000023841858}
@@ -48673,6 +48714,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   Occupant: {fileID: 0}
+  autoDetectHeight: 1
   heightType: 1
   localSplinePoints:
   - {x: 3.850006, y: 0, z: 0}
@@ -49486,6 +49528,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   Occupant: {fileID: 0}
+  autoDetectHeight: 1
   heightType: 1
   localSplinePoints:
   - {x: 2.5149539, y: 0, z: -0.00000023841858}
@@ -49557,6 +49600,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   Occupant: {fileID: 0}
+  autoDetectHeight: 1
   heightType: 1
   localSplinePoints:
   - {x: 13.0149555, y: 0, z: -0.0000019073486}
@@ -49628,6 +49672,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   Occupant: {fileID: 0}
+  autoDetectHeight: 1
   heightType: 1
   localSplinePoints:
   - {x: 1.6799319, y: 0, z: -0.00000023841858}
@@ -49950,6 +49995,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   Occupant: {fileID: 0}
+  autoDetectHeight: 1
   heightType: 1
   localSplinePoints:
   - {x: 0.76495373, y: 0, z: 0.00000011920929}
@@ -50021,6 +50067,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   Occupant: {fileID: 0}
+  autoDetectHeight: 1
   heightType: 1
   localSplinePoints:
   - {x: 12.514999, y: 0, z: 0}
@@ -50257,6 +50304,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   Occupant: {fileID: 0}
+  autoDetectHeight: 1
   heightType: 1
   localSplinePoints:
   - {x: 0.77001965, y: 0, z: 0.00000011920929}
@@ -50493,6 +50541,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   Occupant: {fileID: 0}
+  autoDetectHeight: 1
   heightType: 1
   localSplinePoints:
   - {x: 0.98554546, y: 0, z: 0.000011444092}
@@ -50564,6 +50613,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   Occupant: {fileID: 0}
+  autoDetectHeight: 1
   heightType: 1
   localSplinePoints:
   - {x: 2.100006, y: 0, z: 0}
@@ -50888,6 +50938,114 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 149398065665177467, guid: c34314c8e2f4c664bbee5832063c2057, type: 3}
   m_PrefabInstance: {fileID: 1197063456}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &1217893768
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1217893772}
+  - component: {fileID: 1217893771}
+  - component: {fileID: 1217893770}
+  - component: {fileID: 1217893769}
+  m_Layer: 0
+  m_Name: Cube (1)
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!65 &1217893769
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1217893768}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 1, y: 1, z: 1}
+  m_Center: {x: 0, y: 0, z: 0}
+--- !u!23 &1217893770
+MeshRenderer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1217893768}
+  m_Enabled: 1
+  m_CastShadows: 1
+  m_ReceiveShadows: 1
+  m_DynamicOccludee: 1
+  m_StaticShadowCaster: 0
+  m_MotionVectors: 1
+  m_LightProbeUsage: 1
+  m_ReflectionProbeUsage: 1
+  m_RayTracingMode: 2
+  m_RayTraceProcedural: 0
+  m_RayTracingAccelStructBuildFlagsOverride: 0
+  m_RayTracingAccelStructBuildFlags: 1
+  m_SmallMeshCulling: 1
+  m_RenderingLayerMask: 1
+  m_RendererPriority: 0
+  m_Materials:
+  - {fileID: 2100000, guid: 31321ba15b8f8eb4c954353edc038b1d, type: 2}
+  m_StaticBatchInfo:
+    firstSubMesh: 0
+    subMeshCount: 0
+  m_StaticBatchRoot: {fileID: 0}
+  m_ProbeAnchor: {fileID: 0}
+  m_LightProbeVolumeOverride: {fileID: 0}
+  m_ScaleInLightmap: 1
+  m_ReceiveGI: 1
+  m_PreserveUVs: 0
+  m_IgnoreNormalsForChartDetection: 0
+  m_ImportantGI: 0
+  m_StitchLightmapSeams: 1
+  m_SelectedEditorRenderState: 3
+  m_MinimumChartSize: 4
+  m_AutoUVMaxDistance: 0.5
+  m_AutoUVMaxAngle: 89
+  m_LightmapParameters: {fileID: 0}
+  m_SortingLayerID: 0
+  m_SortingLayer: 0
+  m_SortingOrder: 0
+  m_AdditionalVertexStreams: {fileID: 0}
+--- !u!33 &1217893771
+MeshFilter:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1217893768}
+  m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!4 &1217893772
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1217893768}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 221.09, y: 168.06, z: 591.23}
+  m_LocalScale: {x: 1, y: 1, z: 4.8}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1218726237
 GameObject:
   m_ObjectHideFlags: 0
@@ -50955,6 +51113,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   Occupant: {fileID: 0}
+  autoDetectHeight: 1
   heightType: 1
   localSplinePoints:
   - {x: 2.9350128, y: 0, z: 0}
@@ -51047,6 +51206,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   Occupant: {fileID: 0}
+  autoDetectHeight: 1
   heightType: 1
   localSplinePoints:
   - {x: 21.184998, y: 0, z: 0}
@@ -51118,6 +51278,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   Occupant: {fileID: 0}
+  autoDetectHeight: 1
   heightType: 1
   localSplinePoints:
   - {x: 5.1849976, y: 0, z: 0}
@@ -51189,6 +51350,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   Occupant: {fileID: 0}
+  autoDetectHeight: 1
   heightType: 1
   localSplinePoints:
   - {x: 5.02002, y: 0, z: 0.00000047683716}
@@ -51260,6 +51422,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   Occupant: {fileID: 0}
+  autoDetectHeight: 1
   heightType: 1
   localSplinePoints:
   - {x: 1.4350128, y: 0, z: 0}
@@ -51331,6 +51494,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   Occupant: {fileID: 0}
+  autoDetectHeight: 1
   heightType: 1
   localSplinePoints:
   - {x: 22.849977, y: 0, z: -0.0000019073486}
@@ -51412,6 +51576,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   Occupant: {fileID: 0}
+  autoDetectHeight: 1
   heightType: 1
   localSplinePoints:
   - {x: 0.3500061, y: 0, z: 0}
@@ -51483,6 +51648,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   Occupant: {fileID: 0}
+  autoDetectHeight: 1
   heightType: 1
   localSplinePoints:
   - {x: 1.0999757, y: 0, z: 0.00000011920929}
@@ -51604,6 +51770,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   Occupant: {fileID: 0}
+  autoDetectHeight: 1
   heightType: 1
   localSplinePoints:
   - {x: 5.1849976, y: 0, z: 0}
@@ -51675,6 +51842,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   Occupant: {fileID: 0}
+  autoDetectHeight: 1
   heightType: 1
   localSplinePoints:
   - {x: 2.5150146, y: 0, z: 0}
@@ -51916,6 +52084,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   Occupant: {fileID: 0}
+  autoDetectHeight: 1
   heightType: 1
   localSplinePoints:
   - {x: 1.1849366, y: 0, z: 0.00000011920929}
@@ -52479,6 +52648,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   Occupant: {fileID: 0}
+  autoDetectHeight: 1
   heightType: 1
   localSplinePoints:
   - {x: 4.685013, y: 0, z: 0}
@@ -52555,6 +52725,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   Occupant: {fileID: 0}
+  autoDetectHeight: 1
   heightType: 1
   localSplinePoints:
   - {x: 4.4356666, y: 0, z: -0.000055020504}
@@ -52626,6 +52797,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   Occupant: {fileID: 0}
+  autoDetectHeight: 1
   heightType: 1
   localSplinePoints:
   - {x: 1.1849366, y: 0, z: 0.00000011920929}
@@ -52862,6 +53034,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   Occupant: {fileID: 0}
+  autoDetectHeight: 1
   heightType: 1
   localSplinePoints:
   - {x: 4.4349976, y: 0, z: 0}
@@ -53245,6 +53418,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   Occupant: {fileID: 0}
+  autoDetectHeight: 1
   heightType: 1
   localSplinePoints:
   - {x: 2.0149994, y: 0, z: 0}
@@ -53316,6 +53490,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   Occupant: {fileID: 0}
+  autoDetectHeight: 1
   heightType: 1
   localSplinePoints:
   - {x: 1.8499758, y: 0, z: 0.00000023841858}
@@ -53387,6 +53562,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   Occupant: {fileID: 0}
+  autoDetectHeight: 1
   heightType: 1
   localSplinePoints:
   - {x: 6.2649546, y: 0, z: 0.0000009536743}
@@ -53688,6 +53864,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   Occupant: {fileID: 0}
+  autoDetectHeight: 1
   heightType: 1
   localSplinePoints:
   - {x: 0.43499762, y: 0, z: -0.000000059604645}
@@ -54211,6 +54388,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   Occupant: {fileID: 0}
+  autoDetectHeight: 1
   heightType: 1
   localSplinePoints:
   - {x: 0.7649994, y: 0, z: 0}
@@ -54282,6 +54460,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   Occupant: {fileID: 0}
+  autoDetectHeight: 1
   heightType: 1
   localSplinePoints:
   - {x: 5.850006, y: 0, z: 0}
@@ -54353,6 +54532,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   Occupant: {fileID: 0}
+  autoDetectHeight: 1
   heightType: 1
   localSplinePoints:
   - {x: 1.3499757, y: 0, z: -0.00000011920929}
@@ -54424,6 +54604,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   Occupant: {fileID: 0}
+  autoDetectHeight: 1
   heightType: 1
   localSplinePoints:
   - {x: 6.600006, y: 0, z: 0}
@@ -54660,6 +54841,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   Occupant: {fileID: 0}
+  autoDetectHeight: 1
   heightType: 1
   localSplinePoints:
   - {x: 1.1000061, y: 0, z: 0}
@@ -54731,6 +54913,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   Occupant: {fileID: 0}
+  autoDetectHeight: 1
   heightType: 1
   localSplinePoints:
   - {x: 35.765015, y: 0, z: 0}
@@ -54866,6 +55049,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   Occupant: {fileID: 0}
+  autoDetectHeight: 1
   heightType: 1
   localSplinePoints:
   - {x: 6.6004677, y: 0, z: 0.0000047683716}
@@ -54937,6 +55121,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   Occupant: {fileID: 0}
+  autoDetectHeight: 1
   heightType: 1
   localSplinePoints:
   - {x: 2.0149539, y: 0, z: -0.00000023841858}
@@ -55173,6 +55358,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   Occupant: {fileID: 0}
+  autoDetectHeight: 1
   heightType: 1
   localSplinePoints:
   - {x: 1.7700043, y: 0, z: 0}
@@ -55377,6 +55563,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   Occupant: {fileID: 0}
+  autoDetectHeight: 1
   heightType: 1
   localSplinePoints:
   - {x: 4.099976, y: 0, z: 0.00000047683716}
@@ -55448,6 +55635,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   Occupant: {fileID: 0}
+  autoDetectHeight: 1
   heightType: 1
   localSplinePoints:
   - {x: 0.68602765, y: 0, z: 0.0000140070915}
@@ -55519,6 +55707,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   Occupant: {fileID: 0}
+  autoDetectHeight: 1
   heightType: 1
   localSplinePoints:
   - {x: 2.601202, y: 0, z: -0.0000009536743}
@@ -55590,6 +55779,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   Occupant: {fileID: 0}
+  autoDetectHeight: 1
   heightType: 1
   localSplinePoints:
   - {x: 1.1000061, y: 0, z: 0}
@@ -55718,6 +55908,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   Occupant: {fileID: 0}
+  autoDetectHeight: 1
   heightType: 1
   localSplinePoints:
   - {x: 1.2650146, y: 0, z: 0}
@@ -55879,6 +56070,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   Occupant: {fileID: 0}
+  autoDetectHeight: 1
   heightType: 1
   localSplinePoints:
   - {x: 0.34997562, y: 0, z: 0.000000029802322}
@@ -56168,6 +56360,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   Occupant: {fileID: 0}
+  autoDetectHeight: 1
   heightType: 1
   localSplinePoints:
   - {x: 1.9299929, y: 0, z: 0.00000023841858}
@@ -56353,6 +56546,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   Occupant: {fileID: 0}
+  autoDetectHeight: 1
   heightType: 1
   localSplinePoints:
   - {x: 2.4349976, y: 0, z: 0}
@@ -56514,6 +56708,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   Occupant: {fileID: 0}
+  autoDetectHeight: 1
   heightType: 1
   localSplinePoints:
   - {x: 0.8500061, y: 0, z: 0}
@@ -56811,6 +57006,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   Occupant: {fileID: 0}
+  autoDetectHeight: 1
   heightType: 1
   localSplinePoints:
   - {x: 1.0200043, y: 0, z: 0}
@@ -56937,6 +57133,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   Occupant: {fileID: 0}
+  autoDetectHeight: 1
   heightType: 1
   localSplinePoints:
   - {x: 0.53245974, y: 0, z: -0.0000166893}
@@ -57173,6 +57370,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   Occupant: {fileID: 0}
+  autoDetectHeight: 1
   heightType: 1
   localSplinePoints:
   - {x: 1.7650146, y: 0, z: 0}
@@ -57244,6 +57442,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   Occupant: {fileID: 0}
+  autoDetectHeight: 1
   heightType: 1
   localSplinePoints:
   - {x: 0.7831069, y: 0, z: 0.000014171004}
@@ -57650,6 +57849,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   Occupant: {fileID: 0}
+  autoDetectHeight: 1
   heightType: 1
   localSplinePoints:
   - {x: 22.849977, y: 0, z: 0.0000019073486}
@@ -57726,6 +57926,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   Occupant: {fileID: 0}
+  autoDetectHeight: 1
   heightType: 1
   localSplinePoints:
   - {x: 4.019959, y: 0, z: -0.00000047683716}
@@ -57815,3 +58016,4 @@ SceneRoots:
   - {fileID: 922013043}
   - {fileID: 1358709567}
   - {fileID: 1628043369}
+  - {fileID: 1217893772}
