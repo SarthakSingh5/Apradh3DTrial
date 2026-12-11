@@ -51,7 +51,7 @@ MonoBehaviour:
   npc: {fileID: 0}
   dog: {fileID: 0}
   shooter: {fileID: 11400000, guid: 0b7d522f153fc69488342b8fee113f87, type: 2}
-  fireMode: {fileID: 11400000, guid: 160bac22d35cbc246b7d22e3f80c3690, type: 2}
+  fireMode: {fileID: 11400000, guid: 2df7f5da92ace1742a78d14b197c9efe, type: 2}
   muzzle: {fileID: 9051787213628127870}
   muzzleFlashParticles: {fileID: 5070674161185042699}
   state:
@@ -357,6 +357,14 @@ PrefabInstance:
     - target: {fileID: 4962459143598950, guid: f8a36727eb20b45369ba752e0a52dab6, type: 3}
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 198023787511421944, guid: f8a36727eb20b45369ba752e0a52dab6, type: 3}
+      propertyPath: InitialModule.startSize.scalar
+      value: 0.3
+      objectReference: {fileID: 0}
+    - target: {fileID: 198023787511421944, guid: f8a36727eb20b45369ba752e0a52dab6, type: 3}
+      propertyPath: InitialModule.startSize.minScalar
+      value: 0.3
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []

@@ -53583,6 +53583,14 @@ PrefabInstance:
       propertyPath: CameraTarget
       value: 
       objectReference: {fileID: 438310799}
+    - target: {fileID: 2869423206714453833, guid: b6f480d074d18e24095958ba41eb3609, type: 3}
+      propertyPath: InitialModule.startSize.scalar
+      value: 0.3
+      objectReference: {fileID: 0}
+    - target: {fileID: 2869423206714453833, guid: b6f480d074d18e24095958ba41eb3609, type: 3}
+      propertyPath: InitialModule.startSize.minScalar
+      value: 0.3
+      objectReference: {fileID: 0}
     - target: {fileID: 3737948317755165361, guid: b6f480d074d18e24095958ba41eb3609, type: 3}
       propertyPath: m_Name
       value: MNPC
