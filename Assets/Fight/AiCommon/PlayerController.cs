@@ -161,6 +161,8 @@ public partial class PlayerController : NpcController
 
     void Start()
     {
+        Instance = this;
+
         if (CameraTarget == null)
         {
             try
@@ -299,7 +301,7 @@ public partial class PlayerController : NpcController
             Quaternion targetRotation = Quaternion.LookRotation(motion);
 
             npc.transform.rotation = Quaternion.Lerp(npc.transform.rotation, targetRotation, MoveSmoothing * Time.deltaTime);
-        }  
+        }
 
     }
 
