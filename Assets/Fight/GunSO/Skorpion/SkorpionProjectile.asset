@@ -1,0 +1,60 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2899fde5eb59104419aa73e4cee1258b, type: 3}
+  m_Name: SkorpionProjectile
+  m_EditorClassIdentifier: 
+  weaponType: 1
+  MaxRange: 40
+  HitImpulse: 140
+  Damage: 13
+  DamageRandom: 3
+  muzzle: {fileID: 0}
+  bullet: {fileID: 8521785065109197422, guid: 89fd50d691cbc4045aa02080e5adef3a, type: 3}
+  bulletVelocity: 70
+  bulletsPerShot: 1
+  HitMask:
+    serializedVersion: 2
+    m_Bits: 131059
+  tracerPrefab: {fileID: 0}
+  tracerSpeed: 100
+  tracerLifetime: 0.1
+  shotSound: {fileID: 8300000, guid: 0e7d20b27ec4e1b4283222151eb52449, type: 3}
+  magOutSound: {fileID: 8300000, guid: 22b64d9678451d047b0e816b93ad436e, type: 3}
+  magInSound: {fileID: 8300000, guid: e34510f2f41cdc54297ba2c3f50924cb, type: 3}
+  releaseSlideSound: {fileID: 8300000, guid: a0d1d353228f67d4cb6b9434dc3a6bd7, type: 3}
+  volume: 0.85
+  pitchRandomness: 0.05
+  spreadMultiplier: 2.2
+  bloomPerShot: 0.38
+  bloomRecoveryRate: 10
+  reloadDuration: 1.8
+  magSize: 30
+  aiCloseRange: 8
+  aiLongRange: 20
+  aiCloseMinShots: 8
+  aiCloseMaxShots: 14
+  aiFarMinShots: 3
+  aiFarMaxShots: 5
+  aiExtraShotDelayMin: 0
+  aiExtraShotDelayMax: 0
+  aiAimSettleMin: 0.14
+  aiAimSettleMax: 0.25
+  aiBurstPauseMin: 1.3
+  aiBurstPauseMax: 2.6
+  aiOpeningBloom: 1.7
+  aiAccurateBloom: 0.45
+  aiShotsToDialIn: 3
+  aiRecoilClimbPerShot: 0.22
+  aiMaxRecoilBloom: 2.8
+  aiTacticalReloadThreshold: 0.35
+  aiPanicMaxShots: 24
+  aiPanicPause: 0.8

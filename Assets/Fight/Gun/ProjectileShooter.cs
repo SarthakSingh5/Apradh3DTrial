@@ -29,7 +29,7 @@ public class ProjectileShooter : Shooter
             Bullet bulletScript = currentBullet.GetComponent<Bullet>();
             bulletScript.shooter = this;
             bulletScript.dir = finalRotation * Vector3.forward;
-            bulletScript.ownerTransform = ownerTransform;
+            bulletScript.SetOwner(ownerTransform);
 
             Rigidbody rb = currentBullet.GetComponent<Rigidbody>();
             rb.AddForce(bulletScript.dir * bulletVelocity, ForceMode.Impulse);

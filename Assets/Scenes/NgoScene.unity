@@ -50956,7 +50956,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!65 &1217893769
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -53321,6 +53321,14 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 4238860983069351699, guid: a6d1dfc0edf6e4d49a712b06d7260243, type: 3}
+      propertyPath: m_Radius
+      value: 0.3
+      objectReference: {fileID: 0}
+    - target: {fileID: 4238860983069351699, guid: a6d1dfc0edf6e4d49a712b06d7260243, type: 3}
+      propertyPath: m_SkinWidth
+      value: 0.04
+      objectReference: {fileID: 0}
     - target: {fileID: 4885859365951222475, guid: a6d1dfc0edf6e4d49a712b06d7260243, type: 3}
       propertyPath: m_Radius
       value: 20
@@ -53583,17 +53591,13 @@ PrefabInstance:
       propertyPath: CameraTarget
       value: 
       objectReference: {fileID: 438310799}
-    - target: {fileID: 1651611979866862770, guid: b6f480d074d18e24095958ba41eb3609, type: 3}
-      propertyPath: aimLayerMask.m_Bits
-      value: 130675
-      objectReference: {fileID: 0}
-    - target: {fileID: 2869423206714453833, guid: b6f480d074d18e24095958ba41eb3609, type: 3}
-      propertyPath: InitialModule.startSize.scalar
+    - target: {fileID: 2846053036429668185, guid: b6f480d074d18e24095958ba41eb3609, type: 3}
+      propertyPath: m_Radius
       value: 0.3
       objectReference: {fileID: 0}
-    - target: {fileID: 2869423206714453833, guid: b6f480d074d18e24095958ba41eb3609, type: 3}
-      propertyPath: InitialModule.startSize.minScalar
-      value: 0.3
+    - target: {fileID: 2846053036429668185, guid: b6f480d074d18e24095958ba41eb3609, type: 3}
+      propertyPath: m_SkinWidth
+      value: 0.04
       objectReference: {fileID: 0}
     - target: {fileID: 3737948317755165361, guid: b6f480d074d18e24095958ba41eb3609, type: 3}
       propertyPath: m_Name

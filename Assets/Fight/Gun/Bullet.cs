@@ -31,6 +31,7 @@ public class Bullet : MonoBehaviour
 
     private static Gradient airGradient;
 
+    private Transform ownerRoot;
     private Vector3 lastPosition;
     private List<Npc> suppressedNpcs = new List<Npc>();
     private Rigidbody rb;
@@ -42,6 +43,36 @@ public class Bullet : MonoBehaviour
         rb = GetComponent<Rigidbody>();
         col = GetComponent<Collider>();
         if (trail == null) trail = GetComponentInChildren<TrailRenderer>();
+    }
+
+    public void SetOwner(Transform owner)
+    {
+        ownerTransform = owner;
+        if (owner == null) return;
+
+        // Resolve the actual character root (safe even if NPCs are nested under a Spawner parent)
+        Npc npc = owner.GetComponentInParent<Npc>();
+        if (npc != null)
+        {
+            ownerRoot = npc.transform;
+        }
+        else
+        {
+            CharacterController cc = owner.GetComponentInParent<CharacterController>();
+            ownerRoot = cc != null ? cc.transform : owner.root;
+        }
+
+        if (col == null) col = GetComponent<Collider>();
+        if (col == null || ownerRoot == null) return;
+
+        // Ignore CharacterController + any child hitboxes/colliders on the shooter
+        foreach (Collider ownerCol in ownerRoot.GetComponentsInChildren<Collider>(true))
+        {
+            if (ownerCol != null)
+            {
+                Physics.IgnoreCollision(col, ownerCol, true);
+            }
+        }
     }
 
     void Start()
@@ -96,7 +127,7 @@ public class Bullet : MonoBehaviour
         {
             if (c.TryGetComponent(out Npc npc))
             {
-                if (ownerTransform != null && ownerTransform.IsChildOf(npc.transform)) continue;
+                if (IsSameOwner(npc.transform)) continue;
 
                 if (!suppressedNpcs.Contains(npc))
                 {
@@ -112,6 +143,10 @@ public class Bullet : MonoBehaviour
     private void OnCollisionEnter(Collision collision)
     {
         if (hasHit) return;
+
+        // Never hit the character who fired this bullet
+        if (IsSameOwner(collision.transform)) return;
+
         hasHit = true;
 
         Vector3 hitPoint = transform.position;
@@ -148,7 +183,7 @@ public class Bullet : MonoBehaviour
             {
                 if (c.TryGetComponent(out Npc npc))
                 {
-                    if (ownerTransform != null && ownerTransform.IsChildOf(npc.transform)) continue;
+                    if (IsSameOwner(npc.transform)) continue;
 
                     float distance = Vector3.Distance(hitPoint, npc.transform.position);
                     float intensity = 1f - (distance / suppressionRadius);
@@ -171,6 +206,14 @@ public class Bullet : MonoBehaviour
         Destroy(gameObject, cleanupDelay);
     }
 
+    private bool IsSameOwner(Transform target)
+    {
+        if (target == null) return false;
+        if (ownerRoot != null && target.IsChildOf(ownerRoot)) return true;
+        if (ownerTransform != null && ownerTransform.IsChildOf(target)) return true;
+        return false;
+    }
+
     private void SpawnImpact(GameObject prefab, Vector3 point, Vector3 normal)
     {
         if (prefab == null) return;
@@ -182,4 +225,4 @@ public class Bullet : MonoBehaviour
         GameObject vfx = Instantiate(prefab, point + normal * 0.02f, rot);
         Destroy(vfx, impactLifetime);
     }
-} 
+}
