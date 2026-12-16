@@ -33,8 +33,9 @@ public class AiLookAt : NpcComponent
             return;
         }
 
+        float walkCap = dog.config != null ? Mathf.Max(npc.WalkSpeed, dog.config.walkSpeed) : npc.WalkSpeed;
         Vector3 flatVel = new Vector3(npc.velocity.x, 0f, npc.velocity.z);
-        bool isSprinting = flatVel.magnitude > (npc.WalkSpeed + 0.7f);
+        bool isSprinting = flatVel.magnitude > (walkCap + 0.7f);
 
         if (isSprinting)
         {

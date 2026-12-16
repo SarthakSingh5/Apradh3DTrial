@@ -7,8 +7,7 @@ public class NpcLook : NpcComponent
     [Tooltip("Used for Player / legacy LookAt. AI uses aiPivotTurnSpeed & moveAlignSpeed below.")]
     [SerializeField] public float turnSpeed = 180f;
     [SerializeField] private float aiPivotTurnSpeed = 200f;     // Stationary 90° foot-pivot speed (matches ~0.5s clip)
-    [SerializeField] private float moveAlignSpeed = 360f;       // Fast rotation to face travel direction
-    [SerializeField] private float maxStrafeSpeed = 2.5f;       // Above this (Walk 3.5 / Run 7), face movement
+    [SerializeField] private float moveAlignSpeed = 360f;       // Fast rotation while moving in combat
     [SerializeField] private float expireTime = 0.2f;
 
     [Header("GTA Decoupled Aim & Turn (AI)")]
@@ -40,7 +39,6 @@ public class NpcLook : NpcComponent
     private Vector3 targetPosition = Vector3.zero;
     private float animatorTurnParameter = 0f;
 
-    // Decoupled AI turn state
     private bool isTurning = false;
     private float turnDir = 0f;
     private float desiredStopOffset = 0f;
@@ -55,7 +53,6 @@ public class NpcLook : NpcComponent
         isPlayer = npc.controller is PlayerController
             || (PlayerController.Instance != null && PlayerController.Instance.IsPlayer(npc.transform));
 
-        // Only AI lets NpcLook drive the "Turn" Animator parameter; Player uses NpcAnimator DeltaAngle
         npc.isTurnDrivenByLook = !isPlayer && useDecoupledAiTurn;
 
         npc.LookAt += OnLookAt;
@@ -214,7 +211,6 @@ public class NpcLook : NpcComponent
 
         UpdateArmRigs();
 
-        // Only write "Turn" for AI; Player's "Turn" stays cleanly driven by NpcAnimator
         if (npc.isTurnDrivenByLook)
         {
             npc.anim.SetFloat("Turn", animatorTurnParameter);
@@ -237,36 +233,17 @@ public class NpcLook : NpcComponent
         {
             isTurning = false;
             turnDelayTimer = 0f;
+            isFacingAwayWhileMoving = false;
             animatorTurnParameter = Mathf.Lerp(animatorTurnParameter, 0f, animatorTurnSmoothing * Time.deltaTime);
 
-            Vector3 moveDir = flatVel / moveSpeed;
-            float moveVsTargetAngle = Vector3.Angle(moveDir, flatToTarget.normalized);
-
-            // Face travel direction when moving at Walk/Run speed (> 2.5) OR moving away from target
-            if (moveSpeed > maxStrafeSpeed || moveVsTargetAngle > 105f)
+            // Gun-up combat movement (Skirmish micro/macro steps & backpedaling):
+            // Keep body oriented toward target within natural sideways aim limits
+            float limit = (signedAngle < 0f) ? maxLeftAimAngle : maxRightAimAngle;
+            if (Mathf.Abs(signedAngle) > limit)
             {
-                Quaternion moveRot = Quaternion.LookRotation(moveDir);
-                npc.transform.rotation = Quaternion.RotateTowards(
-                    npc.transform.rotation,
-                    moveRot,
-                    moveAlignSpeed * Time.deltaTime
-                );
-
-                // Relax gun/spine if body turns away from enemy while relocating
-                float postTurnAngle = Vector3.SignedAngle(npc.transform.forward, flatToTarget, Vector3.up);
-                isFacingAwayWhileMoving = postTurnAngle < -(maxLeftAimAngle + 15f) || postTurnAngle > (maxRightAimAngle + 15f);
-            }
-            else
-            {
-                // Slow tactical walk/strafe: allow sideways shooting, only rotate if exceeding spine limit
-                isFacingAwayWhileMoving = false;
-                float limit = (signedAngle < 0f) ? maxLeftAimAngle : maxRightAimAngle;
-                if (Mathf.Abs(signedAngle) > limit)
-                {
-                    float overshoot = Mathf.Sign(signedAngle) * (Mathf.Abs(signedAngle) - limit);
-                    float step = Mathf.Sign(overshoot) * Mathf.Min(Mathf.Abs(overshoot), aiPivotTurnSpeed * Time.deltaTime);
-                    npc.transform.Rotate(0f, step, 0f);
-                }
+                float overshoot = Mathf.Sign(signedAngle) * (Mathf.Abs(signedAngle) - limit);
+                float step = Mathf.Sign(overshoot) * Mathf.Min(Mathf.Abs(overshoot), moveAlignSpeed * Time.deltaTime);
+                npc.transform.Rotate(0f, step, 0f);
             }
             return;
         }
