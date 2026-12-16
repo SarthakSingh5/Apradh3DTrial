@@ -3,34 +3,26 @@ using System.Collections;
 
 public class Weapon : NpcComponent
 {
-    [SerializeField]
-    public
-    Shooter shooter;
-    [SerializeField]
-    public
-    FireMode fireMode;
+    [SerializeField] public Shooter shooter;
+    [SerializeField] public FireMode fireMode;
+    [SerializeField] Transform muzzle;
+    [SerializeField] private ParticleSystem muzzleFlashParticles;
 
-    [SerializeField]
-    Transform muzzle;
+    [Header("AI Sound Alert")]
+    [SerializeField] private float shotHearRadius = 28f;
 
-    [SerializeField]
-    private ParticleSystem muzzleFlashParticles;
-
-    // Each AK-47 in the scene has its own private memory now.
     public FireModeState state = new FireModeState();
 
     private AudioSource audioSource;
-
-    private Coroutine reloadCoroutine;
+    private TeamIdentifier myTeam;
 
     protected override void Awake()
     {
         base.Awake();
         audioSource = GetComponent<AudioSource>();
         audioSource.playOnAwake = false;
-        audioSource.spatialBlend = 1.0f; // 1.0 makes it fully 3D
+        audioSource.spatialBlend = 1.0f;
     }
-
 
     public override void SetNpc(Npc npc)
     {
@@ -46,30 +38,24 @@ public class Weapon : NpcComponent
 
         if (npc != null)
         {
+            myTeam = npc.GetComponentInChildren<TeamIdentifier>() ?? npc.GetComponentInParent<TeamIdentifier>();
+
             npc.TryShoot += TryShoot;
             npc.NotShoot += NotShoot;
             npc.LookAt += OnLookAt;
             npc.TryReload += OnReload;
         }
+        else
+        {
+            myTeam = null;
+        }
     }
 
-    void TryShoot()
-    {
-        PullTrigger();
-    }
-
-    void NotShoot()
-    {
-        ReleaseTrigger();
-    }
-
-
+    void TryShoot() => PullTrigger();
+    void NotShoot() => ReleaseTrigger();
 
     void OnLookAt(Vector3 target)
     {
-        // we orient the muzzle towards the target, like they did in games made in the 90s.
-        // if you want realistic aiming, you should use animation rigging
-        // Code Monkey has a great tutorial on that on Youtube.
         muzzle.forward = target - muzzle.position;
     }
 
@@ -77,27 +63,16 @@ public class Weapon : NpcComponent
     {
         if (state.isReloading || state.currAmmo == shooter.magSize) return;
 
-        // Lock the gun logic
         state.isReloading = true;
         npc.SetReload(true);
-
-        // Play the animation
         npc.anim.SetTrigger("Reload");
     }
 
-    public void PullTrigger()
-    {
-        fireMode.OnTriggerPulled(state);
-    }
-
-    public void ReleaseTrigger()
-    {
-        fireMode.OnTriggerReleased(state);
-    }
+    public void PullTrigger() => fireMode.OnTriggerPulled(state);
+    public void ReleaseTrigger() => fireMode.OnTriggerReleased(state);
 
     void Start()
     {
-        // Ensure the gun starts with a full magazine
         if (shooter != null)
         {
             state.currAmmo = shooter.magSize;
@@ -107,16 +82,25 @@ public class Weapon : NpcComponent
     public void Update()
     {
         if (state.isReloading) return;
+
         if (state.currAmmo <= 0)
         {
             OnReload();
+            return;
         }
+
         if (fireMode.CanFire(state))
         {
             npc.AddRecoilBloom();
             shooter.Shoot(muzzle, npc.currentBloom, this.transform);
             fireMode.OnFired(state);
             PlayWeaponSound(shooter.shotSound);
+
+            // Wake up nearby enemies (Closed Battle rooms & flanks) with zero physics cost
+            if (myTeam != null && npc != null)
+            {
+                TeamBlackboard.BroadcastSound(muzzle.position, shotHearRadius, myTeam.team, npc.gameObject);
+            }
 
             if (muzzleFlashParticles != null)
             {
@@ -125,42 +109,26 @@ public class Weapon : NpcComponent
 
             if (npc.controller is PlayerController playerController)
             {
-                // Pass values based on weapon stats. 
-                // For example: 2.0f vertical jump, 0.5f horizontal variance.
-                playerController.ApplyCameraKick(1.8f, 2f,3.5f);
+                playerController.ApplyCameraKick(1.8f, 2f, 3.5f);
             }
         }
     }
 
-    public void OnMagOut()
-    {
-        PlayWeaponSound(shooter.magOutSound);
-    }
-
-    public void OnMagIn()
-    {
-        PlayWeaponSound(shooter.magInSound);
-    }
-
-    public void OnReleaseSlide()
-    {
-        PlayWeaponSound(shooter.releaseSlideSound);
-    }
+    public void OnMagOut() => PlayWeaponSound(shooter.magOutSound);
+    public void OnMagIn() => PlayWeaponSound(shooter.magInSound);
+    public void OnReleaseSlide() => PlayWeaponSound(shooter.releaseSlideSound);
 
     public void OnWeaponReloaded()
     {
         state.currAmmo = shooter.magSize;
         state.isReloading = false;
         npc.SetReload(false);
-
-        // Debug.Log("Reload logic finished via Animation Event!");
     }
 
     private void PlayWeaponSound(AudioClip clip)
     {
         if (clip != null && audioSource != null)
         {
-            // Keep the variety by using the same pitch randomness as your shots
             audioSource.pitch = 1.0f + Random.Range(-shooter.pitchRandomness, shooter.pitchRandomness);
             audioSource.PlayOneShot(clip, shooter.volume);
         }
@@ -170,19 +138,13 @@ public class Weapon : NpcComponent
     {
         if (muzzle == null || npc == null) return;
 
-        // 1. Set the color (Red for inaccurate, Green for perfect)
         float colorAlpha = Mathf.InverseLerp(0f, 2.0f, npc.currentBloom);
         Gizmos.color = Color.Lerp(Color.green, Color.red, colorAlpha);
 
-        // 2. Project a point forward to show the center of aim
-        Vector3 centerPoint = muzzle.position + muzzle.forward * 5f; // 5 meters ahead
+        Vector3 centerPoint = muzzle.position + muzzle.forward * 5f;
         Gizmos.DrawLine(muzzle.position, centerPoint);
 
-        // 3. Draw the "Circle of Error" at that distance
-        // The radius is proportional to our currentBloom
         float radius = npc.currentBloom * 1.2f;
-
-        // Draw a wire circle using a helper loop
         DrawGizmoCircle(centerPoint, muzzle.forward, radius);
     }
 

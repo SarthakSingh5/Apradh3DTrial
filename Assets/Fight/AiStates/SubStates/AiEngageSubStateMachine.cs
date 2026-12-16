@@ -1,31 +1,40 @@
-using UnityEngine;
-using System.Collections;
 using System.Collections.Generic;
+using UnityEngine;
 
 public class AiEngageSubStateMachine
 {
-    Dog dog;
-    Dictionary<AiEngageSubStateId, AiEngageSubState> states;
-    AiEngageSubState currentState;
+    private readonly Dog dog;
+    private readonly Dictionary<AiEngageSubStateId, AiEngageSubState> states;
+    private AiEngageSubState currentState;
+    private AiEngageSubStateId currentId;
 
-    // float stateDuration = Random.Range(2f, 5f);
-    // float timer = 0f;
-    bool isStopped; // Track if the sub-state machine is stopped
-    private bool isThinking = false;
-    private float thinkingDelay = 0f;
+    private bool isStopped;
+    private bool isThinking;
+    private float thinkingDelay;
+    private float pressureTriggerThreshold;
+    private float pressureBreakCooldown;
 
     public AiEngageSubStateMachine(Dog dog)
     {
         this.dog = dog;
         states = new Dictionary<AiEngageSubStateId, AiEngageSubState>
         {
-            { AiEngageSubStateId.Follow, new AiFollowSubState() },
-            { AiEngageSubStateId.FlankLeft, new AiFlankSubState(false) },
-            { AiEngageSubStateId.FlankRight, new AiFlankSubState(true) },
+            { AiEngageSubStateId.Skirmish, new AiSkirmishSubState() },
+            { AiEngageSubStateId.WideFlank, new AiWideFlankSubState() },
+            { AiEngageSubStateId.AggressiveRush, new AiRushSubState() },
+            { AiEngageSubStateId.PressureBreak, new AiPressureBreakSubState() }
         };
-        dog.npc.OnTaskComplete += OnTaskCompleteRecieved;
+
+        dog.npc.OnTaskComplete += OnTaskCompleteReceived;
         isStopped = false;
-        ChangeState(AiEngageSubStateId.Follow); // Start in Follow state
+        RollPressureThreshold();
+
+        ChangeState(AiEngageSubStateId.Skirmish);
+    }
+
+    private void RollPressureThreshold()
+    {
+        pressureTriggerThreshold = Random.Range(0.55f, 0.85f);
     }
 
     public void Update()
@@ -36,22 +45,32 @@ public class AiEngageSubStateMachine
             return;
         }
 
-        // timer += Time.deltaTime;
+        if (pressureBreakCooldown > 0f)
+        {
+            pressureBreakCooldown -= Time.deltaTime;
+        }
 
-        // if (timer >= stateDuration)
-        // {
-        //     ChangeRandomState();
-        // }
+        if (pressureBreakCooldown <= 0f
+            && !dog.npc.isRelocating
+            && currentId != AiEngageSubStateId.PressureBreak
+            && dog.npc.combatPressure >= pressureTriggerThreshold)
+        {
+            isThinking = false;
+            pressureBreakCooldown = Random.Range(4.5f, 7.5f);
+            RollPressureThreshold();
+            ChangeState(AiEngageSubStateId.PressureBreak);
+            return;
+        }
 
-        if (isThinking) 
+        if (isThinking)
         {
             thinkingDelay -= Time.deltaTime;
-            if (thinkingDelay <= 0) 
+            if (thinkingDelay <= 0f)
             {
                 isThinking = false;
                 ChangeState(GetRandomState());
             }
-            return; // Don't run the current state's update while "thinking"
+            return;
         }
 
         currentState?.Update(dog);
@@ -60,38 +79,52 @@ public class AiEngageSubStateMachine
     public void ChangeState(AiEngageSubStateId newState)
     {
         currentState?.Exit(dog);
+        currentId = newState;
+        dog.debugSubState = newState.ToString();
         currentState = states[newState];
         currentState.Enter(dog);
-        // timer = 0f;
     }
 
-
-    AiEngageSubStateId GetRandomState()
+    private AiEngageSubStateId GetRandomState()
     {
-        // AiEngageSubStateId[] choices = new AiEngageSubStateId[]
-        // {
-        //     AiEngageSubStateId.Follow,
-        //     AiEngageSubStateId.FlankLeft,
-        //     AiEngageSubStateId.FlankRight
-        // };
-        // return choices[Random.Range(0, choices.Length)];
-        float roll = Random.value; // 0.0 to 1.0
-        if (roll < 0.6f) return AiEngageSubStateId.Follow;    // 60% chance to stay/follow
-        if (roll < 0.8f) return AiEngageSubStateId.FlankLeft; // 20% chance
-        return AiEngageSubStateId.FlankRight;                // 20% chance
+        if (currentId != AiEngageSubStateId.Skirmish)
+        {
+            return AiEngageSubStateId.Skirmish;
+        }
+
+        float dist = dog.targeting.TargetDistance;
+        float roll = Random.value;
+
+        if (roll < 0.45f) return AiEngageSubStateId.Skirmish;
+        if (roll < 0.76f) return AiEngageSubStateId.WideFlank;
+        if (roll < 0.90f && dist > 5.5f) return AiEngageSubStateId.AggressiveRush;
+
+        return AiEngageSubStateId.PressureBreak;
     }
 
-    void OnTaskCompleteRecieved(){
+    private void OnTaskCompleteReceived()
+    {
+        if (isStopped) return;
+
+        bool cameFromSprint = currentId != AiEngageSubStateId.Skirmish;
+        currentState?.Exit(dog);
+        currentState = null;
+
+        dog.npc.canMove = false;
+        dog.debugSubState = "Thinking";
         isThinking = true;
-        thinkingDelay = Random.Range(0.5f, 2f);
+        thinkingDelay = cameFromSprint ? Random.Range(0.1f, 0.35f) : Random.Range(0.25f, 0.9f);
     }
 
     public void Stop()
     {
-        if (!isStopped && currentState != null)
+        if (!isStopped)
         {
-            currentState.Exit(dog);
+            dog.npc.OnTaskComplete -= OnTaskCompleteReceived;
+            currentState?.Exit(dog);
             currentState = null;
+            dog.npc.isRelocating = false;
+            dog.debugSubState = "";
             isStopped = true;
         }
     }

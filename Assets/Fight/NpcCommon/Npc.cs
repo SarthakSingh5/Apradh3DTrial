@@ -168,6 +168,10 @@ public class Npc : MonoBehaviour
     public float combatPressure = 0f;
     public float pressureThresholdForCover = 0.8f;
 
+
+    [HideInInspector] public bool isTurnDrivenByLook = false;
+    [HideInInspector] public bool isRelocating = false;
+
     public void AddPressure(float amount)
     {
         if (!Alive) return;

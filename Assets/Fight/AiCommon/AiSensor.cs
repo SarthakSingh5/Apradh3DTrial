@@ -1,16 +1,19 @@
-using System;
-using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 
 [ExecuteInEditMode]
 public class AiSensor : MonoBehaviour
 {
-    public float distance = 10;
-    public float angle = 90;
-    public float height = 1.0f;
+    public float distance = 25f;
+    public float angle = 90f;
+    public float height = 2.5f;
     public Color meshColor = Color.red;
-    public int scanFrequency = 30;
+
+    [Header("Mobile Optimization & Eye Height")]
+    public int scanFrequency = 7;
+    public float eyeHeight = 1.35f;
+    public float targetChestHeight = 1.2f;
+
     public LayerMask layers;
     public LayerMask occlusionLayers;
 
@@ -23,25 +26,35 @@ public class AiSensor : MonoBehaviour
         }
     }
 
-    private List<GameObject> objects = new List<GameObject>();
+    private readonly List<GameObject> objects = new List<GameObject>(32);
+    private readonly Collider[] colliders = new Collider[64];
+    private Mesh mesh;
+    private int count;
+    private float scanInterval;
+    private float scanTimer;
+    private int characterLayer = -1;
+    private GameObject selfRoot;
 
-    Collider[] colliders = new Collider[50];
-    Mesh mesh;
-    int count;
-    float scanInterval;
-    float scanTimer;
-
-    // Start is called before the first frame update
-    void Start()
+    private void Awake()
     {
-        scanInterval = 1.0f / scanFrequency;
+        characterLayer = LayerMask.NameToLayer("Character");
+        selfRoot = TeamBlackboard.ResolveCharacterRoot(transform);
+        scanInterval = 1.0f / Mathf.Max(1, scanFrequency);
     }
 
-    // Update is called once per frame
-    void Update()
+    private void Start()
     {
+        if (selfRoot == null) selfRoot = TeamBlackboard.ResolveCharacterRoot(transform);
+        scanInterval = 1.0f / Mathf.Max(1, scanFrequency);
+        scanTimer = Random.Range(0f, scanInterval);
+    }
+
+    private void Update()
+    {
+        if (!Application.isPlaying) return;
+
         scanTimer -= Time.deltaTime;
-        if (scanTimer < 0)
+        if (scanTimer <= 0f)
         {
             scanTimer += scanInterval;
             Scan();
@@ -50,39 +63,51 @@ public class AiSensor : MonoBehaviour
 
     private void Scan()
     {
-        count = Physics.OverlapSphereNonAlloc(transform.position, distance, colliders, layers, QueryTriggerInteraction.Collide);
+        if (selfRoot == null) selfRoot = TeamBlackboard.ResolveCharacterRoot(transform);
+
+        count = Physics.OverlapSphereNonAlloc(
+            transform.position,
+            distance,
+            colliders,
+            layers,
+            QueryTriggerInteraction.Collide
+        );
+
         objects.Clear();
 
         for (int i = 0; i < count; ++i)
         {
-            GameObject obj = colliders[i].gameObject;
-            GameObject rootObj = obj.transform.root.gameObject; // Get root object of the collider
+            Collider col = colliders[i];
+            if (col == null) continue;
 
-            // Skip if the collider belongs to this NPC or its root
-            if (obj == gameObject || obj.transform.root == transform.root) continue;
+            GameObject obj = col.gameObject;
+            GameObject rootObj = TeamBlackboard.ResolveCharacterRoot(obj.transform);
 
-            if (IsInSight(obj) && !objects.Contains(rootObj)) // Avoid duplicate entries
+            if (rootObj == null || obj == gameObject || rootObj == selfRoot) continue;
+            if (objects.Contains(rootObj)) continue;
+            if (rootObj.TryGetComponent(out Npc targetNpc) && !targetNpc.Alive) continue;
+
+            if (IsInSight(rootObj))
             {
                 objects.Add(rootObj);
             }
         }
     }
 
-    public bool IsInSight(GameObject obj)
+    public bool IsInSight(GameObject rootObj)
     {
-        Vector3 origin = transform.position + Vector3.up * 0.5f; // Adjust origin to avoid self-collision
-        Vector3 dest = obj.transform.position + Vector3.up * 0.5f; // Center on player
+        Vector3 origin = transform.position + Vector3.up * eyeHeight;
+        Vector3 dest = rootObj.transform.position + Vector3.up * targetChestHeight;
         Vector3 direction = dest - origin;
 
-        if (direction.y > height || direction.y < -height) // Allow negative height for robustness
+        if (direction.y > height || direction.y < -height)
         {
             return false;
         }
 
-        direction.y = 0;
-        float deltaAngle = Vector3.Angle(direction, transform.forward);
-
-        if (deltaAngle > angle)
+        Vector3 flatDir = new Vector3(direction.x, 0f, direction.z);
+        Vector3 flatForward = new Vector3(transform.forward.x, 0f, transform.forward.z);
+        if (flatDir.sqrMagnitude > 0.0001f && Vector3.Angle(flatDir, flatForward) > angle)
         {
             return false;
         }
@@ -95,12 +120,72 @@ public class AiSensor : MonoBehaviour
         return true;
     }
 
-    Mesh CreateWedgeMesh()
+    public int FilterEnemies(GameObject[] buffer, TeamIdentifier myTeam)
     {
-        Mesh mesh = new Mesh();
+        if (characterLayer < 0) characterLayer = LayerMask.NameToLayer("Character");
+
+        int found = 0;
+        for (int i = 0; i < objects.Count; i++)
+        {
+            GameObject obj = objects[i];
+            if (obj == null || obj.layer != characterLayer) continue;
+
+            if (myTeam != null)
+            {
+                TeamIdentifier targetTeam = TeamBlackboard.ResolveTeam(obj);
+                if (targetTeam != null && targetTeam.team == myTeam.team)
+                {
+                    continue;
+                }
+            }
+
+            buffer[found++] = obj;
+            if (found == buffer.Length) break;
+        }
+
+        return found;
+    }
+
+    public int Filter(GameObject[] buffer, string layerName)
+    {
+        int layer = LayerMask.NameToLayer(layerName);
+        int found = 0;
+
+        for (int i = 0; i < objects.Count; i++)
+        {
+            GameObject obj = objects[i];
+            if (obj != null && obj.layer == layer)
+            {
+                buffer[found++] = obj;
+                if (found == buffer.Length) break;
+            }
+        }
+
+        return found;
+    }
+
+    /*
+    public int FilterCovers(Collider[] buffer, LayerMask layer)
+    {
+        int count = 0;
+        foreach (var col in colliders)
+        {
+            if (col != null && col.gameObject.layer == layer)
+            {
+                buffer[count++] = col;
+            }
+            if (buffer.Length == count) break;
+        }
+        return count;
+    }
+    */
+
+    private Mesh CreateWedgeMesh()
+    {
+        Mesh wedgeMesh = new Mesh();
 
         int segments = 10;
-        int numTriangles = (segments * 4) + 2 + 2;
+        int numTriangles = (segments * 4) + 4;
         int numVertices = numTriangles * 3;
 
         Vector3[] vertices = new Vector3[numVertices];
@@ -116,7 +201,6 @@ public class AiSensor : MonoBehaviour
 
         int vert = 0;
 
-        // left side
         vertices[vert++] = bottomCenter;
         vertices[vert++] = bottomLeft;
         vertices[vert++] = topLeft;
@@ -124,7 +208,6 @@ public class AiSensor : MonoBehaviour
         vertices[vert++] = topCenter;
         vertices[vert++] = bottomCenter;
 
-        // right side
         vertices[vert++] = bottomCenter;
         vertices[vert++] = topCenter;
         vertices[vert++] = topRight;
@@ -133,7 +216,7 @@ public class AiSensor : MonoBehaviour
         vertices[vert++] = bottomCenter;
 
         float currentAngle = -angle;
-        float deltaAngle = (angle * 2) / segments;
+        float deltaAngle = (angle * 2f) / segments;
 
         for (int i = 0; i < segments; ++i)
         {
@@ -143,7 +226,6 @@ public class AiSensor : MonoBehaviour
             topRight = bottomRight + Vector3.up * height;
             topLeft = bottomLeft + Vector3.up * height;
 
-            // far side
             vertices[vert++] = bottomLeft;
             vertices[vert++] = bottomRight;
             vertices[vert++] = topRight;
@@ -151,12 +233,10 @@ public class AiSensor : MonoBehaviour
             vertices[vert++] = topLeft;
             vertices[vert++] = bottomLeft;
 
-            // top
             vertices[vert++] = topCenter;
             vertices[vert++] = topLeft;
             vertices[vert++] = topRight;
 
-            // bottom
             vertices[vert++] = bottomCenter;
             vertices[vert++] = bottomRight;
             vertices[vert++] = bottomLeft;
@@ -164,24 +244,21 @@ public class AiSensor : MonoBehaviour
             currentAngle += deltaAngle;
         }
 
-
         for (int i = 0; i < numVertices; ++i)
         {
             triangles[i] = i;
         }
 
-        mesh.vertices = vertices;
-        mesh.triangles = triangles;
-        mesh.RecalculateNormals();
+        wedgeMesh.vertices = vertices;
+        wedgeMesh.triangles = triangles;
+        wedgeMesh.RecalculateNormals();
 
-        return mesh;
-
+        return wedgeMesh;
     }
-
-
 
     private void OnValidate()
     {
+        scanFrequency = Mathf.Max(1, scanFrequency);
         mesh = CreateWedgeMesh();
         scanInterval = 1.0f / scanFrequency;
     }
@@ -194,46 +271,4 @@ public class AiSensor : MonoBehaviour
             Gizmos.DrawMesh(mesh, transform.position, transform.rotation);
         }
     }
-
-    public int Filter(GameObject[] buffer, string layerName)
-    {
-        int layer = LayerMask.NameToLayer(layerName);
-        int count = 0;
-
-        foreach (var obj in Objects)
-        {
-            if (obj.layer == layer)
-            {
-                buffer[count++] = obj;
-            }
-
-            if (buffer.Length == count)
-            {
-                break; // buffer is full
-            }
-        }
-
-        return count;
-    }
-
-    public int FilterCovers(Collider[] buffer, LayerMask layer)
-    {
-        int count = 0;
-
-        foreach (var col in colliders)
-        {
-            if (col != null && col.gameObject.layer == layer)
-            {
-                buffer[count++] = col;
-            }
-
-            if (buffer.Length == count)
-            {
-                break; // buffer is full
-            }
-        }
-
-        return count;
-    }
-
 }

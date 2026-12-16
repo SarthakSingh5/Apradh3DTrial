@@ -1,40 +1,54 @@
 using UnityEngine;
+
 public class AiLookAt : NpcComponent
 {
     private void Update()
     {
         if (dog.targeting == null || dog.coverMovement == null) return;
 
-        // 1. OVERRIDE: FORCE LOWER (Used by CoverMovement when ducking)
-        if (dog.npc.currentAimMode == AimMode.ForceLower) 
+        if (dog.npc.currentAimMode == AimMode.ForceLower || npc.isRelocating)
         {
             npc.SetAim(false);
             npc.canShoot = false;
             npc.canTurn = true;
-            return; // Stop running any other aim logic
-        }
-
-        // 2. OVERRIDE: FORCE AIM (Used by InvestigateState)
-        if (dog.npc.currentAimMode == AimMode.ForceAim)
-        {
-            npc.SetAim(true);
-            npc.canShoot = false; // Usually don't shoot while investigating
-            npc.canTurn = true;
-            // (Your sweep look-at logic goes here)
             return;
         }
 
-        // 3. AUTO COMBAT MODE (Standard fighting & peeking)
-        bool isExposedAndReady = (!npc.inCover || dog.coverMovement.isPeeking);
-        bool shouldAim = dog.targeting.HasTarget && dog.targeting.TargetInSight && isExposedAndReady;
-
-        npc.SetAim(shouldAim);
-        npc.canShoot = shouldAim;
-        npc.canTurn = !shouldAim;
-
-        if (shouldAim)
+        if (dog.npc.currentAimMode == AimMode.ForceAim)
         {
-            npc.LookAt?.Invoke(dog.targeting.TargetPosition + Vector3.up * 1.5f);
+            npc.SetAim(true);
+            npc.canShoot = false;
+            npc.canTurn = true;
+            return;
         }
+
+        bool isExposedAndReady = !npc.inCover || dog.coverMovement.isPeeking;
+        bool hasTarget = dog.targeting.HasTarget && isExposedAndReady;
+
+        if (!hasTarget)
+        {
+            npc.SetAim(false);
+            npc.canShoot = false;
+            npc.canTurn = true;
+            return;
+        }
+
+        Vector3 flatVel = new Vector3(npc.velocity.x, 0f, npc.velocity.z);
+        bool isSprinting = flatVel.magnitude > (npc.WalkSpeed + 0.7f);
+
+        if (isSprinting)
+        {
+            npc.SetAim(false);
+            npc.canShoot = false;
+            npc.canTurn = true;
+            return;
+        }
+
+        bool inSight = dog.targeting.TargetInSight;
+
+        npc.SetAim(true);
+        npc.canShoot = inSight;
+        npc.canTurn = false;
+        npc.LookAt?.Invoke(dog.targeting.TargetPosition + Vector3.up * 1.5f);
     }
 }

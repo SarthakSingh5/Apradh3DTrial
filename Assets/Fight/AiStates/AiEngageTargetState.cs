@@ -3,41 +3,59 @@ using UnityEngine;
 public class AiEngageTargetState : AiState
 {
     private AiEngageSubStateMachine subFSM;
+    private float lostSightTimer = 0f;
 
     public AiStateId GetId() => AiStateId.EngageTarget;
 
     public void Enter(Dog dog)
     {
-        // Initialize the sub-state machine when entering the state
+        lostSightTimer = 0f;
+        dog.npc.isRelocating = false;
         subFSM = new AiEngageSubStateMachine(dog);
-        
     }
 
     public void Exit(Dog dog)
     {
-        // Clean up when exiting the state
-        subFSM.Stop();
+        dog.npc.isRelocating = false;
+        if (!dog.npc.inCover) dog.npc.isCrouching = false;
+        subFSM?.Stop();
     }
 
     public void Update(Dog dog)
     {
-        if(dog.targeting.HasTarget && dog.targeting.TargetInSight && dog.coverMovement.HasAnyCover(dog.targeting.TargetPosition))
-        {
-            // If the target is in sight, change to Cover state
-            dog.stateMachine.ChangeState(AiStateId.Cover);
-        }
-        else if(dog.targeting.HasTarget && !dog.targeting.TargetInSight){
-            dog.stateMachine.ChangeState(AiStateId.Investigate);
-        }
-        // If no target, change to FindTarget state
-        else if (!dog.targeting.HasTarget)
+        if (!dog.targeting.HasTarget)
         {
             dog.stateMachine.ChangeState(AiStateId.FindTarget);
+            return;
         }
-        
 
-        // Update the sub-state machine (Follow, FlankLeft, FlankRight)
+        if (!dog.npc.isRelocating)
+        {
+            if (dog.targeting.TargetInSight)
+            {
+                lostSightTimer = 0f;
+
+                if (dog.coverMovement.HasAnyCover(dog.targeting.TargetPosition))
+                {
+                    dog.stateMachine.ChangeState(AiStateId.Cover);
+                    return;
+                }
+            }
+            else
+            {
+                lostSightTimer += Time.deltaTime;
+                if (lostSightTimer >= 1.2f)
+                {
+                    dog.stateMachine.ChangeState(AiStateId.Investigate);
+                    return;
+                }
+            }
+        }
+        else
+        {
+            lostSightTimer = 0f;
+        }
+
         subFSM.Update();
     }
 }
-

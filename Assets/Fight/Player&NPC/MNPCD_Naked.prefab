@@ -1431,6 +1431,8 @@ MonoBehaviour:
   currentAimMode: 0
   combatPressure: 0
   pressureThresholdForCover: 0.8
+  isTurnDrivenByLook: 0
+  isRelocating: 0
 --- !u!114 &3277612511323248211
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1572,7 +1574,19 @@ MonoBehaviour:
   npc: {fileID: 869751793688683598}
   dog: {fileID: 2161493517016458896}
   turnSpeed: 1000
+  aiPivotTurnSpeed: 200
+  moveAlignSpeed: 360
+  maxStrafeSpeed: 2.5
   expireTime: 0.2
+  useDecoupledAiTurn: 1
+  maxLeftAimAngle: 55
+  maxRightAimAngle: 25
+  rifleSpineBladeOffset: 45
+  triggerVariance: 8
+  stanceOffsetRange: 15
+  minTurnDelay: 0.08
+  maxTurnDelay: 0.22
+  aimTrackSpeed: 18
   animatorTurnSmoothing: 5
   SpineRig: {fileID: 3298171826385713432}
   RArmRig: {fileID: 951837269564064546}
@@ -2165,6 +2179,7 @@ GameObject:
   - component: {fileID: 1589994408647133410}
   - component: {fileID: 5143972957528760142}
   - component: {fileID: 3705586622957682673}
+  - component: {fileID: 8034039049339291790}
   m_Layer: 10
   m_Name: Dog
   m_TagString: Untagged
@@ -2214,6 +2229,7 @@ MonoBehaviour:
   aimRig: {fileID: 0}
   weaponMachine: {fileID: 0}
   fireDirector: {fileID: 0}
+  debugSubState: 
 --- !u!114 &8570299046050203486
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -2227,9 +2243,12 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   memorySpan: 20
+  sightGraceSeconds: 0.35
   distanceWeight: 1
   angleWeight: 1
   ageWeight: 1
+  calloutRadius: 25
+  calloutShareInterval: 0.5
 --- !u!114 &6232335320425396301
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -2247,6 +2266,8 @@ MonoBehaviour:
   height: 1
   meshColor: {r: 0.7686275, g: 0.7686275, b: 0.7686275, a: 0.48235294}
   scanFrequency: 30
+  eyeHeight: 1.35
+  targetChestHeight: 1.2
   layers:
     serializedVersion: 2
     m_Bits: 1024
@@ -2328,6 +2349,21 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 1209acd128781594da32ffd5b03552b2, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+--- !u!114 &8034039049339291790
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7649993237192660021}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 36c065d6eb97f694d8c68321c33f2ab2, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  showLabel: 1
+  showPath: 1
+  labelHeight: 2.25
 --- !u!1 &7658918740040875139
 GameObject:
   m_ObjectHideFlags: 0

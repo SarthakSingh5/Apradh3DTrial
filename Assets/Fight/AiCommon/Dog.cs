@@ -22,6 +22,8 @@ public class Dog : AiController
     public AiWeaponStateMachine weaponMachine;
     [HideInInspector] public AiFireDirector fireDirector;
 
+    [HideInInspector] public string debugSubState = "";
+
 
     void Start()
     {

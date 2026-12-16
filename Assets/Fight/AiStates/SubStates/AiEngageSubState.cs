@@ -4,11 +4,11 @@ using System.Collections.Generic;
 
 public enum AiEngageSubStateId
 {
-    Follow,
-    FlankLeft,
-    FlankRight
+    Skirmish,
+    WideFlank,
+    AggressiveRush,
+    PressureBreak
 }
-
 public interface AiEngageSubState
 {
     void Enter(Dog dog);

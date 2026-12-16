@@ -10,8 +10,8 @@ public class Bullet : MonoBehaviour
 
     [Header("Realistic Tracer Visuals")]
     [SerializeField] private TrailRenderer trail;
-    [SerializeField] private Material brightTracerMat; // Mat_BulletTracer (Additive)
-    [SerializeField] private Material airStreakMat;    // Mat_BulletAir (Alpha)
+    [SerializeField] private Material brightTracerMat;
+    [SerializeField] private Material airStreakMat;
     [Range(0f, 1f)]
     [SerializeField] private float brightTracerChance = 0.25f;
     [SerializeField] private float brightWidth = 0.05f;
@@ -22,7 +22,7 @@ public class Bullet : MonoBehaviour
     [Header("Bullet Impact VFX")]
     [SerializeField] private GameObject concreteImpactPrefab;
     [SerializeField] private GameObject bloodImpactPrefab;
-    [SerializeField] private GameObject metalImpactPrefab; // Optional (for colliders tagged "Metal")
+    [SerializeField] private GameObject metalImpactPrefab;
     [SerializeField] private float impactLifetime = 1.5f;
 
     [Header("Tactical Pressure Settings")]
@@ -30,10 +30,11 @@ public class Bullet : MonoBehaviour
     [SerializeField] private LayerMask npcLayerMask;
 
     private static Gradient airGradient;
+    private static readonly Collider[] overlapBuffer = new Collider[16];
 
     private Transform ownerRoot;
     private Vector3 lastPosition;
-    private List<Npc> suppressedNpcs = new List<Npc>();
+    private readonly List<Npc> suppressedNpcs = new List<Npc>(4);
     private Rigidbody rb;
     private Collider col;
     private bool hasHit = false;
@@ -50,22 +51,12 @@ public class Bullet : MonoBehaviour
         ownerTransform = owner;
         if (owner == null) return;
 
-        // Resolve the actual character root (safe even if NPCs are nested under a Spawner parent)
-        Npc npc = owner.GetComponentInParent<Npc>();
-        if (npc != null)
-        {
-            ownerRoot = npc.transform;
-        }
-        else
-        {
-            CharacterController cc = owner.GetComponentInParent<CharacterController>();
-            ownerRoot = cc != null ? cc.transform : owner.root;
-        }
+        GameObject resolvedRoot = TeamBlackboard.ResolveCharacterRoot(owner);
+        ownerRoot = resolvedRoot != null ? resolvedRoot.transform : owner.root;
 
         if (col == null) col = GetComponent<Collider>();
         if (col == null || ownerRoot == null) return;
 
-        // Ignore CharacterController + any child hitboxes/colliders on the shooter
         foreach (Collider ownerCol in ownerRoot.GetComponentsInChildren<Collider>(true))
         {
             if (ownerCol != null)
@@ -121,18 +112,32 @@ public class Bullet : MonoBehaviour
     {
         if (hasHit) return;
 
-        Collider[] nearMisses = Physics.OverlapCapsule(lastPosition, transform.position, suppressionRadius, npcLayerMask);
+        int hitCount = Physics.OverlapCapsuleNonAlloc(
+            lastPosition,
+            transform.position,
+            suppressionRadius,
+            overlapBuffer,
+            npcLayerMask
+        );
 
-        foreach (Collider c in nearMisses)
+        GameObject attackerRootObj = ownerRoot != null ? ownerRoot.gameObject : null;
+
+        for (int i = 0; i < hitCount; i++)
         {
-            if (c.TryGetComponent(out Npc npc))
-            {
-                if (IsSameOwner(npc.transform)) continue;
+            Collider c = overlapBuffer[i];
+            if (c == null) continue;
 
-                if (!suppressedNpcs.Contains(npc))
+            Npc npc = c.GetComponentInParent<Npc>();
+            if (npc == null || !npc.Alive || IsSameOwner(npc.transform)) continue;
+
+            if (!suppressedNpcs.Contains(npc))
+            {
+                npc.AddPressure(0.15f);
+                suppressedNpcs.Add(npc);
+
+                if (attackerRootObj != null)
                 {
-                    npc.AddPressure(0.15f);
-                    suppressedNpcs.Add(npc);
+                    TeamBlackboard.NotifyDamage(npc.gameObject, attackerRootObj, transform.position);
                 }
             }
         }
@@ -143,8 +148,6 @@ public class Bullet : MonoBehaviour
     private void OnCollisionEnter(Collision collision)
     {
         if (hasHit) return;
-
-        // Never hit the character who fired this bullet
         if (IsSameOwner(collision.transform)) return;
 
         hasHit = true;
@@ -159,6 +162,8 @@ public class Bullet : MonoBehaviour
             hitNormal = contact.normal;
         }
 
+        GameObject attackerRootObj = ownerRoot != null ? ownerRoot.gameObject : null;
+
         IDamageable damageable = collision.collider.GetComponentInParent<IDamageable>();
         if (damageable != null)
         {
@@ -167,6 +172,18 @@ public class Bullet : MonoBehaviour
                 float damage = shooter.Damage + Random.Range(0f, shooter.DamageRandom);
                 damageable.Damage(damage);
             }
+
+            // Shot-from-behind alert + flinch pressure
+            Npc hitNpc = collision.collider.GetComponentInParent<Npc>();
+            if (hitNpc != null && hitNpc.Alive)
+            {
+                hitNpc.AddPressure(0.35f);
+                if (attackerRootObj != null)
+                {
+                    TeamBlackboard.NotifyDamage(hitNpc.gameObject, attackerRootObj, hitPoint);
+                }
+            }
+
             SpawnImpact(bloodImpactPrefab, hitPoint, hitNormal);
         }
         else
@@ -177,22 +194,32 @@ public class Bullet : MonoBehaviour
 
             SpawnImpact(surfaceVfx, hitPoint, hitNormal);
 
-            Collider[] impactSuppression = Physics.OverlapSphere(hitPoint, suppressionRadius, npcLayerMask);
+            int impactCount = Physics.OverlapSphereNonAlloc(
+                hitPoint,
+                suppressionRadius,
+                overlapBuffer,
+                npcLayerMask
+            );
 
-            foreach (Collider c in impactSuppression)
+            for (int i = 0; i < impactCount; i++)
             {
-                if (c.TryGetComponent(out Npc npc))
-                {
-                    if (IsSameOwner(npc.transform)) continue;
+                Collider c = overlapBuffer[i];
+                if (c == null) continue;
 
-                    float distance = Vector3.Distance(hitPoint, npc.transform.position);
-                    float intensity = 1f - (distance / suppressionRadius);
-                    npc.AddPressure(intensity * 0.4f);
+                Npc npc = c.GetComponentInParent<Npc>();
+                if (npc == null || !npc.Alive || IsSameOwner(npc.transform)) continue;
+
+                float distance = Vector3.Distance(hitPoint, npc.transform.position);
+                float intensity = Mathf.Clamp01(1f - (distance / suppressionRadius));
+                npc.AddPressure(intensity * 0.4f);
+
+                if (attackerRootObj != null)
+                {
+                    TeamBlackboard.NotifyDamage(npc.gameObject, attackerRootObj, hitPoint);
                 }
             }
         }
 
-        // Snap to impact point and freeze physics so the tracer tail zips smoothly into the hit surface
         transform.position = hitPoint;
         if (col != null) col.enabled = false;
         if (rb != null)

@@ -145,7 +145,7 @@ BlendTree:
   m_Name: Crouch_Idles
   m_Childs:
   - serializedVersion: 2
-    m_Motion: {fileID: 7400000, guid: 6003dd80fb090ca439c5f465785a1cbc, type: 2}
+    m_Motion: {fileID: 7400000, guid: 51ea4f043e75dcb4a89996b016de99c4, type: 2}
     m_Threshold: 0
     m_Position: {x: 0, y: 0}
     m_TimeScale: 1

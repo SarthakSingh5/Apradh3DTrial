@@ -17,23 +17,26 @@ public class NpcAnimator : NpcComponent
         lastYRotation = npc.transform.eulerAngles.y;
     }
 
-    private void LateUpdate() 
+    private void LateUpdate()
     {
-        // --- 1. MOVEMENT ---
+        // --- 1. MOVEMENT (SmoothDamp feel instead of snappy 1-frame jumps) ---
         float forwardSpeed = Vector3.Dot(npc.velocity, npc.transform.forward);
         float rightSpeed = Vector3.Dot(npc.velocity, npc.transform.right);
 
-        npc.anim.SetFloat("Speed", forwardSpeed);
-        npc.anim.SetFloat("StrafeSpeed", rightSpeed);
+        npc.anim.SetFloat("Speed", forwardSpeed, 0.12f, Time.deltaTime);
+        npc.anim.SetFloat("StrafeSpeed", rightSpeed, 0.12f, Time.deltaTime);
 
-        // --- 2. TURNING ---
+        // --- 2. TURNING (Only run here if NpcLook is NOT driving Turn) ---
         currentYRotation = npc.transform.eulerAngles.y;
-        turnSpeed = Mathf.DeltaAngle(lastYRotation, currentYRotation) / Time.deltaTime;
+        turnSpeed = Mathf.DeltaAngle(lastYRotation, currentYRotation) / Mathf.Max(Time.deltaTime, 0.0001f);
         lastYRotation = currentYRotation;
-        
+
         float turnParam = Mathf.Clamp(turnSpeed / 40f, -0.5f, 0.5f);
-        float currentAnimTurn = npc.anim.GetFloat("Turn");
-        npc.anim.SetFloat("Turn", Mathf.Lerp(currentAnimTurn, turnParam, Time.deltaTime * 1f));
+        if (!npc.isTurnDrivenByLook)
+        {
+            float currentAnimTurn = npc.anim.GetFloat("Turn");
+            npc.anim.SetFloat("Turn", Mathf.Lerp(currentAnimTurn, turnParam, Time.deltaTime * 8f));
+        }
 
         // --- 3. POSTURE (Dynamic Human Movement) ---
         targetPosture = 1.0f;
@@ -126,7 +129,7 @@ public class NpcAnimator : NpcComponent
         // NULL CHECK FIX: Only set the integer if the modular weapon is fully loaded
         if (npc.weapon != null && npc.weapon.shooter != null)
         {
-            npc.anim.SetInteger("WeaponType", npc.weapon.shooter.weaponType); 
+            npc.anim.SetInteger("WeaponType", npc.weapon.shooter.weaponType);
         }
     }
 }
