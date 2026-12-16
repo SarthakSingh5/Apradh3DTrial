@@ -46,7 +46,12 @@ public class AiEngageTargetState : AiState
                 lostSightTimer += Time.deltaTime;
                 if (lostSightTimer >= 1.2f)
                 {
-                    dog.stateMachine.ChangeState(AiStateId.Investigate);
+                    float dist = dog.targeting.TargetDistance;
+                    bool rollAmbush = dist >= 4.5f && dist <= 26f
+                        && dog.npc.combatPressure < 0.65f
+                        && Random.value < 0.9f;
+
+                    dog.stateMachine.ChangeState(rollAmbush ? AiStateId.Ambush : AiStateId.Investigate);
                     return;
                 }
             }
@@ -57,5 +62,17 @@ public class AiEngageTargetState : AiState
         }
 
         subFSM.Update();
+
+        // Retreat-and-Bait: if PressureBreak just broke LoS around a wall/high cover, 32% chance to hold that edge
+        if (subFSM.PressureBreakJustEnded)
+        {
+            subFSM.ClearPressureBreakFlag();
+
+            if (!dog.targeting.TargetInSight && Random.value < 0.32f)
+            {
+                dog.stateMachine.ChangeState(AiStateId.Ambush);
+                return;
+            }
+        }
     }
 }

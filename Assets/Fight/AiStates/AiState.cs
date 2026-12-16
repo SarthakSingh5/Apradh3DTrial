@@ -10,7 +10,8 @@ public enum AiStateId
     AttackTarget,
     EngageTarget,
     Cover,
-    Investigate
+    Investigate,
+    Ambush,
 
 }
 

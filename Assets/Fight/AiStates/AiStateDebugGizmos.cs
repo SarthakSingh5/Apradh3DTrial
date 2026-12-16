@@ -85,6 +85,7 @@ public class AiStateDebugGizmos : MonoBehaviour
 
         if (mainState == "Cover") return new Color(0.4f, 0.7f, 1f);
         if (mainState == "Investigate") return new Color(1f, 0.55f, 0f);
+        if (mainState == "Ambush") return Color.magenta;
         return Color.white;
     }
 #endif

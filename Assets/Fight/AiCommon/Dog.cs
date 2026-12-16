@@ -41,6 +41,7 @@ public class Dog : AiController
         stateMachine.RegisterState(new AiEngageTargetState());
         stateMachine.RegisterState(new AiCoverState());
         stateMachine.RegisterState(new AiInvestigateState());
+        stateMachine.RegisterState(new AiAmbushState());
         stateMachine.ChangeState(initialState);
 
         weaponMachine = new AiWeaponStateMachine(this);

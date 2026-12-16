@@ -14,6 +14,9 @@ public class AiEngageSubStateMachine
     private float pressureTriggerThreshold;
     private float pressureBreakCooldown;
 
+    public bool PressureBreakJustEnded { get; private set; }
+    public void ClearPressureBreakFlag() => PressureBreakJustEnded = false;
+
     public AiEngageSubStateMachine(Dog dog)
     {
         this.dog = dog;
@@ -107,6 +110,7 @@ public class AiEngageSubStateMachine
         if (isStopped) return;
 
         bool cameFromSprint = currentId != AiEngageSubStateId.Skirmish;
+        PressureBreakJustEnded = (currentId == AiEngageSubStateId.PressureBreak);
         currentState?.Exit(dog);
         currentState = null;
 
