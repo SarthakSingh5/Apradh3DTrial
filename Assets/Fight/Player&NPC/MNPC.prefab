@@ -85,6 +85,7 @@ MonoBehaviour:
   fireMode: {fileID: 11400000, guid: 65f490eacf9655c4a9bae6103cca4c0a, type: 2}
   muzzle: {fileID: 635916591260976490}
   muzzleFlashParticles: {fileID: 7929649596954146451}
+  shotHearRadius: 28
   state:
     isFiring: 0
     hasFired: 0
@@ -274,6 +275,7 @@ MonoBehaviour:
   fireMode: {fileID: 11400000, guid: d39a420ce004fec46b2e15eb55568763, type: 2}
   muzzle: {fileID: 173410202032126047}
   muzzleFlashParticles: {fileID: 5267852984063569969}
+  shotHearRadius: 28
   state:
     isFiring: 0
     hasFired: 0
@@ -1148,6 +1150,7 @@ MonoBehaviour:
   fireMode: {fileID: 11400000, guid: 160bac22d35cbc246b7d22e3f80c3690, type: 2}
   muzzle: {fileID: 4658702648446708700}
   muzzleFlashParticles: {fileID: 2986523625290350807}
+  shotHearRadius: 28
   state:
     isFiring: 0
     hasFired: 0
@@ -1876,6 +1879,8 @@ GameObject:
   - component: {fileID: 6087570446946500064}
   - component: {fileID: 9198397571557002737}
   - component: {fileID: 2640295078699653483}
+  - component: {fileID: 7716350117332399312}
+  - component: {fileID: 5877109974488695110}
   m_Layer: 10
   m_Name: MNPC
   m_TagString: Player
@@ -2004,6 +2009,8 @@ MonoBehaviour:
   currentAimMode: 0
   combatPressure: 0
   pressureThresholdForCover: 0.8
+  isTurnDrivenByLook: 0
+  isRelocating: 0
 --- !u!114 &5321889147931558742
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -2033,6 +2040,15 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   npc: {fileID: 0}
   dog: {fileID: 0}
+  combatAimPosture: 0.85
+  sprintPosture: 0.78
+  minAiSprintPostureUnderFire: 0.45
+  springStiffness: 95
+  springDamping: 14
+  shotBounceImpulse: 0.9
+  aiFlinchImpulse: 6
+  hardStopImpulse: 1.1
+  aiStanceDriftAmount: 0.045
   targetPosture: 0
   currentYRotation: 0
   turnSpeed: 0
@@ -2069,10 +2085,10 @@ CharacterController:
   m_Enabled: 1
   serializedVersion: 3
   m_Height: 2
-  m_Radius: 0.5
+  m_Radius: 0.3
   m_SlopeLimit: 45
   m_StepOffset: 0.3
-  m_SkinWidth: 0.08
+  m_SkinWidth: 0.04
   m_MinMoveDistance: 0.001
   m_Center: {x: 0, y: 1.06, z: 0}
 --- !u!114 &1685300785080683522
@@ -2145,7 +2161,18 @@ MonoBehaviour:
   npc: {fileID: 5243327887199576635}
   dog: {fileID: 0}
   turnSpeed: 1000
+  aiPivotTurnSpeed: 200
+  moveAlignSpeed: 360
   expireTime: 0.2
+  useDecoupledAiTurn: 1
+  maxLeftAimAngle: 55
+  maxRightAimAngle: 25
+  rifleSpineBladeOffset: 45
+  triggerVariance: 8
+  stanceOffsetRange: 15
+  minTurnDelay: 0.08
+  maxTurnDelay: 0.22
+  aimTrackSpeed: 18
   animatorTurnSmoothing: 5
   SpineRig: {fileID: 7388070979248161760}
   RArmRig: {fileID: 6872722387110333524}
@@ -2167,6 +2194,61 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   team: 0
+--- !u!208 &7716350117332399312
+NavMeshObstacle:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3737948317755165361}
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Shape: 0
+  m_Extents: {x: 0.5, y: 0.9, z: 0.5}
+  m_MoveThreshold: 0.1
+  m_Carve: 0
+  m_CarveOnlyStationary: 1
+  m_Center: {x: 0, y: 0.85, z: 0}
+  m_TimeToStationary: 0.5
+--- !u!114 &5877109974488695110
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3737948317755165361}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 050050f2f5d2bed4dba42da555d1e391, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  npc: {fileID: 0}
+  dog: {fileID: 0}
+  spineBone: {fileID: 0}
+  chestBone: {fileID: 0}
+  neckBone: {fileID: 0}
+  leftShoulderBone: {fileID: 0}
+  rightShoulderBone: {fileID: 0}
+  baseSprintHunch: 10
+  maxPressureHunch: 20
+  neckCounterPitchRatio: 0.72
+  maxShoulderShrug: 14
+  maxShoulderRollForward: 12
+  hunchSmoothSpeed: 9
+  flinchStiffness: 140
+  flinchDamping: 15
+  pressureFlinchPitch: 14
+  pressureFlinchTwist: 9
+  hitFlinchPitch: 22
+  recoilStiffness: 220
+  recoilDamping: 19
+  shotChestKick: 5.5
+  shotShoulderKick: 7.5
+  maxTurnBankAngle: 11
+  brakeForwardPitch: 6
+  idleYawRange: 28
+  idlePitchRange: 8
+  idleGlanceSpeed: 3.5
 --- !u!1 &3831296914434043518
 GameObject:
   m_ObjectHideFlags: 0
@@ -8052,6 +8134,7 @@ MonoBehaviour:
   fireMode: {fileID: 11400000, guid: 160bac22d35cbc246b7d22e3f80c3690, type: 2}
   muzzle: {fileID: 230834939559975210}
   muzzleFlashParticles: {fileID: 2869423206714453833}
+  shotHearRadius: 28
   state:
     isFiring: 0
     hasFired: 0
@@ -13026,6 +13109,7 @@ MonoBehaviour:
   fireMode: {fileID: 11400000, guid: d39a420ce004fec46b2e15eb55568763, type: 2}
   muzzle: {fileID: 8352204381252951239}
   muzzleFlashParticles: {fileID: 0}
+  shotHearRadius: 28
   state:
     isFiring: 0
     hasFired: 0

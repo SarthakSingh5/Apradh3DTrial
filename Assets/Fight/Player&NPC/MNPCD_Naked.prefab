@@ -1302,8 +1302,8 @@ GameObject:
   - component: {fileID: 4799724974465152808}
   - component: {fileID: 1053055708791815214}
   - component: {fileID: 6477927042957618673}
-  - component: {fileID: 1422027455295658746}
   - component: {fileID: -704709358527753288}
+  - component: {fileID: 258779228496979651}
   m_Layer: 10
   m_Name: MNPCD_Naked
   m_TagString: NPC
@@ -1462,6 +1462,18 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   npc: {fileID: 0}
   dog: {fileID: 0}
+  defaultAimPosture: 0.85
+  sprintPosture: 0.78
+  minAiSprintPostureUnderFire: 0.45
+  springStiffness: 65
+  springDamping: 9
+  shotBounceImpulse: 3.2
+  aiFlinchImpulse: 6
+  ambushSnapDuckImpulse: 8.5
+  hardStopImpulse: 1.1
+  stepPlantImpulse: 3
+  maxCombatDriftAmount: 0.09
+  weightShiftImpulse: 2.5
   targetPosture: 1
   currentYRotation: 0
   turnSpeed: 0
@@ -1576,7 +1588,6 @@ MonoBehaviour:
   turnSpeed: 1000
   aiPivotTurnSpeed: 200
   moveAlignSpeed: 360
-  maxStrafeSpeed: 2.5
   expireTime: 0.2
   useDecoupledAiTurn: 1
   maxLeftAimAngle: 55
@@ -1608,24 +1619,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   team: 1
---- !u!114 &1422027455295658746
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 5411689139204240953}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 7557ff87dc52f414ab0f3f775f1ea136, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  spineBone: {fileID: 0}
-  neckBone: {fileID: 0}
-  maxSpineCrunch: 15
-  maxNeckCrunch: 20
-  headMoveSpeed: 3
-  spineShiftSpeed: 1.5
 --- !u!114 &-704709358527753288
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1643,6 +1636,48 @@ MonoBehaviour:
   hairRotation: {x: 289.80908, y: 198.24208, z: 240.11197}
   weaponBone: {fileID: 7834671027756834120}
   baseBodyMesh: {fileID: 7572546503096456271}
+--- !u!114 &258779228496979651
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5411689139204240953}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 050050f2f5d2bed4dba42da555d1e391, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  npc: {fileID: 0}
+  dog: {fileID: 0}
+  spineBone: {fileID: 0}
+  chestBone: {fileID: 0}
+  neckBone: {fileID: 0}
+  leftShoulderBone: {fileID: 0}
+  rightShoulderBone: {fileID: 0}
+  baseSprintHunch: 10
+  maxPressureHunch: 20
+  neckCounterPitchRatio: 0.72
+  maxShoulderShrug: 14
+  maxShoulderRollForward: 12
+  hunchSmoothSpeed: 9
+  maxBreathShoulderLift: 10
+  maxAimSidestepLean: 9
+  headPostureStabilize: 5.5
+  flinchStiffness: 140
+  flinchDamping: 15
+  pressureFlinchPitch: 14
+  pressureFlinchTwist: 9
+  hitFlinchPitch: 22
+  recoilStiffness: 220
+  recoilDamping: 19
+  shotChestKick: 10
+  shotShoulderKick: 14
+  maxTurnBankAngle: 11
+  brakeForwardPitch: 6
+  idleYawRange: 28
+  idlePitchRange: 8
+  idleGlanceSpeed: 3.5
 --- !u!1 &5517859285940660954
 GameObject:
   m_ObjectHideFlags: 0

@@ -18,7 +18,6 @@ public class AiLookAt : NpcComponent
         {
             npc.SetAim(true);
             npc.canShoot = false;
-            npc.canTurn = true;
             return;
         }
 

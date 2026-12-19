@@ -5147,6 +5147,7 @@ MonoBehaviour:
   fireMode: {fileID: 11400000, guid: 160bac22d35cbc246b7d22e3f80c3690, type: 2}
   muzzle: {fileID: 3073405344737295074}
   muzzleFlashParticles: {fileID: 0}
+  shotHearRadius: 28
   state:
     isFiring: 0
     hasFired: 0
@@ -11071,7 +11072,7 @@ GameObject:
   - component: {fileID: 4799724974465152808}
   - component: {fileID: 1053055708791815214}
   - component: {fileID: 6477927042957618673}
-  - component: {fileID: 1422027455295658746}
+  - component: {fileID: 4279738563823022333}
   m_Layer: 10
   m_Name: MNPCD
   m_TagString: NPC
@@ -11188,6 +11189,8 @@ MonoBehaviour:
   canTurn: 1
   canMove: 0
   inCover: 0
+  isCrouching: 0
+  currentPosture: 1
   shooter: {fileID: 0}
   carryingGun: 1
   canShoot: 0
@@ -11199,6 +11202,8 @@ MonoBehaviour:
   currentAimMode: 0
   combatPressure: 0
   pressureThresholdForCover: 0.8
+  isTurnDrivenByLook: 0
+  isRelocating: 0
 --- !u!114 &3277612511323248211
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -11228,6 +11233,15 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   npc: {fileID: 0}
   dog: {fileID: 0}
+  combatAimPosture: 0.85
+  sprintPosture: 0.78
+  minAiSprintPostureUnderFire: 0.45
+  springStiffness: 95
+  springDamping: 14
+  shotBounceImpulse: 0.9
+  aiFlinchImpulse: 6
+  hardStopImpulse: 1.1
+  aiStanceDriftAmount: 0.045
   targetPosture: 1
   currentYRotation: 0
   turnSpeed: 0
@@ -11340,7 +11354,18 @@ MonoBehaviour:
   npc: {fileID: 869751793688683598}
   dog: {fileID: 2161493517016458896}
   turnSpeed: 1000
+  aiPivotTurnSpeed: 200
+  moveAlignSpeed: 360
   expireTime: 0.2
+  useDecoupledAiTurn: 1
+  maxLeftAimAngle: 55
+  maxRightAimAngle: 25
+  rifleSpineBladeOffset: 45
+  triggerVariance: 8
+  stanceOffsetRange: 15
+  minTurnDelay: 0.08
+  maxTurnDelay: 0.22
+  aimTrackSpeed: 18
   animatorTurnSmoothing: 5
   SpineRig: {fileID: 3298171826385713432}
   RArmRig: {fileID: 951837269564064546}
@@ -11362,7 +11387,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   team: 1
---- !u!114 &1422027455295658746
+--- !u!114 &4279738563823022333
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -11371,15 +11396,36 @@ MonoBehaviour:
   m_GameObject: {fileID: 5411689139204240953}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 7557ff87dc52f414ab0f3f775f1ea136, type: 3}
+  m_Script: {fileID: 11500000, guid: 050050f2f5d2bed4dba42da555d1e391, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+  npc: {fileID: 0}
+  dog: {fileID: 0}
   spineBone: {fileID: 0}
+  chestBone: {fileID: 0}
   neckBone: {fileID: 0}
-  maxSpineCrunch: 15
-  maxNeckCrunch: 20
-  headMoveSpeed: 3
-  spineShiftSpeed: 1.5
+  leftShoulderBone: {fileID: 0}
+  rightShoulderBone: {fileID: 0}
+  baseSprintHunch: 10
+  maxPressureHunch: 20
+  neckCounterPitchRatio: 0.72
+  maxShoulderShrug: 14
+  maxShoulderRollForward: 12
+  hunchSmoothSpeed: 9
+  flinchStiffness: 140
+  flinchDamping: 15
+  pressureFlinchPitch: 14
+  pressureFlinchTwist: 9
+  hitFlinchPitch: 22
+  recoilStiffness: 220
+  recoilDamping: 19
+  shotChestKick: 5.5
+  shotShoulderKick: 7.5
+  maxTurnBankAngle: 11
+  brakeForwardPitch: 6
+  idleYawRange: 28
+  idlePitchRange: 8
+  idleGlanceSpeed: 3.5
 --- !u!1 &5517859285940660954
 GameObject:
   m_ObjectHideFlags: 0
@@ -11965,6 +12011,7 @@ MonoBehaviour:
   aimRig: {fileID: 0}
   weaponMachine: {fileID: 0}
   fireDirector: {fileID: 0}
+  debugSubState: 
 --- !u!114 &8570299046050203486
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -11978,9 +12025,12 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   memorySpan: 20
+  sightGraceSeconds: 0.35
   distanceWeight: 1
   angleWeight: 1
   ageWeight: 1
+  calloutRadius: 25
+  calloutShareInterval: 0.5
 --- !u!114 &6232335320425396301
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -11998,6 +12048,8 @@ MonoBehaviour:
   height: 1
   meshColor: {r: 0.7686275, g: 0.7686275, b: 0.7686275, a: 0.48235294}
   scanFrequency: 30
+  eyeHeight: 1.35
+  targetChestHeight: 1.2
   layers:
     serializedVersion: 2
     m_Bits: 1024
@@ -12047,6 +12099,12 @@ MonoBehaviour:
     serializedVersion: 2
     m_Bits: 1
   MaxPeeksBeforeMoving: 3
+  FlankCheckInterval: 0.4
+  FlankBreakSensitivity: -0.2
+  HighCoverCheckHeight: 1.4
+  CoverProbeDistance: 2
+  LowCoverStandingEyeHeight: 1.5
+  MinPostureToShoot: 0.75
 --- !u!114 &5143972957528760142
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -12073,12 +12131,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 1209acd128781594da32ffd5b03552b2, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  burstPauseMin: 1.5
-  burstPauseMax: 3
-  minShotsPerBurst: 2
-  maxShotsPerBurst: 5
-  maxBloom: 1.5
-  minBloom: 0.2
 --- !u!1 &7658918740040875139
 GameObject:
   m_ObjectHideFlags: 0

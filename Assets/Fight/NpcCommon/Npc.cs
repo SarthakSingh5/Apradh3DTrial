@@ -243,6 +243,8 @@ public class Npc : MonoBehaviour
 
     private void CalculateDynamicBloom()
     {
+        if (Time.deltaTime <= 0.0001f) return;
+        
         // 0. Safety Check for Weapon Stats
         float recoveryRate = (weapon != null) ? weapon.shooter.bloomRecoveryRate : 5f;
 

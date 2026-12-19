@@ -5,14 +5,18 @@ public class AiSkirmishSubState : AiEngageSubState
 {
     private const float MaxRingDistance = 18f;
     private const float PersonalSpaceDistance = 3.5f;
+    private const float LungeAcceleration = 24f;
+    private const float StepBackAcceleration = 18f;
 
     private float duration;
     private float moveTimer;
     private float stepElapsed;
     private float stepBackCooldown;
+    private float baseAcceleration = 8f;
     private bool prefersCrouch;
     private bool isRepositioningStep;
     private bool isBackingOff;
+    private bool lastStepWasLunge;
 
     public void Enter(Dog dog)
     {
@@ -20,12 +24,18 @@ public class AiSkirmishSubState : AiEngageSubState
         SafeResetPath(dog);
         dog.npc.canMove = false;
 
+        if (dog.agent != null)
+        {
+            baseAcceleration = dog.agent.acceleration;
+        }
+
         isRepositioningStep = false;
         isBackingOff = false;
+        lastStepWasLunge = false;
         stepElapsed = 0f;
         stepBackCooldown = 0f;
         duration = Random.Range(3.2f, 5.5f);
-        moveTimer = Random.Range(0.35f, 1.3f);
+        moveTimer = Random.Range(0.25f, 1.0f);
         prefersCrouch = Random.value < 0.3f;
     }
 
@@ -48,10 +58,10 @@ public class AiSkirmishSubState : AiEngageSubState
                 if (stepBackCooldown <= 0f)
                 {
                     TryStepBack(dog, walkSpeed);
-                    stepBackCooldown = 1.0f;
+                    stepBackCooldown = 0.85f;
                 }
             }
-            else if (HasArrived(dog) || stepElapsed >= 2.2f)
+            else if (HasArrived(dog) || stepElapsed >= 1.8f)
             {
                 FinishStep(dog);
             }
@@ -65,6 +75,7 @@ public class AiSkirmishSubState : AiEngageSubState
             isRepositioningStep = false;
             isBackingOff = false;
             dog.npc.isCrouching = false;
+            dog.agent.acceleration = baseAcceleration;
             dog.agent.speed = walkSpeed;
             dog.npc.canMove = true;
             dog.npc.SetDestination?.Invoke(dog.targeting.TargetPosition);
@@ -74,7 +85,8 @@ public class AiSkirmishSubState : AiEngageSubState
             if (isRepositioningStep)
             {
                 stepElapsed += Time.deltaTime;
-                if (HasArrived(dog) || stepElapsed >= 4.0f)
+                float timeout = lastStepWasLunge ? 1.6f : 3.5f;
+                if (HasArrived(dog) || stepElapsed >= timeout)
                 {
                     FinishStep(dog);
                 }
@@ -92,7 +104,9 @@ public class AiSkirmishSubState : AiEngageSubState
 
                 if (moveTimer <= 0f)
                 {
-                    bool moved = Random.value < 0.55f
+                    // Close range or pressured -> favor snappy micro-lunges; mid range -> mix macro & micro
+                    float macroChance = (dog.npc.isPanicking || dog.npc.combatPressure > 0.3f) ? 0.35f : 0.50f;
+                    bool moved = Random.value < macroChance
                         ? TryMacroStep(dog, walkSpeed)
                         : TryMicroStep(dog, walkSpeed);
 
@@ -101,7 +115,7 @@ public class AiSkirmishSubState : AiEngageSubState
                         TryMicroStep(dog, walkSpeed);
                     }
 
-                    moveTimer = Random.Range(0.7f, 1.8f);
+                    moveTimer = Random.Range(0.55f, 1.45f);
                 }
             }
         }
@@ -116,12 +130,21 @@ public class AiSkirmishSubState : AiEngageSubState
     private void FinishStep(Dog dog)
     {
         SafeResetPath(dog);
+        if (dog.agent != null)
+        {
+            dog.agent.acceleration = baseAcceleration;
+        }
+
         dog.npc.canMove = false;
         isRepositioningStep = false;
         isBackingOff = false;
         stepElapsed = 0f;
         prefersCrouch = Random.value < 0.35f;
-        moveTimer = Random.Range(0.6f, 1.6f);
+
+        // Shorter plant-and-fire pause after an explosive lunge
+        moveTimer = lastStepWasLunge
+            ? Random.Range(0.35f, 0.95f)
+            : Random.Range(0.6f, 1.5f);
     }
 
     private bool HasArrived(Dog dog)
@@ -139,12 +162,13 @@ public class AiSkirmishSubState : AiEngageSubState
         away.Normalize();
 
         Vector3 angledAway = Quaternion.Euler(0f, Random.Range(-30f, 30f), 0f) * away;
-        Vector3 dest = dog.transform.position + angledAway * Random.Range(2.5f, 4.0f);
+        Vector3 dest = dog.transform.position + angledAway * Random.Range(2.2f, 3.6f);
 
         if (NavMesh.SamplePosition(dest, out NavMeshHit hit, 2.5f, dog.agent.areaMask)
             && Vector3.Distance(hit.position, targetPos) >= PersonalSpaceDistance)
         {
-            StartStep(dog, hit.position, walkSpeed * 0.9f, backingOff: true);
+            float backSpeed = Mathf.Min(walkSpeed * 1.05f, walkSpeed + 0.45f);
+            StartStep(dog, hit.position, backSpeed, StepBackAcceleration, backingOff: true, isLunge: true);
         }
     }
 
@@ -161,12 +185,18 @@ public class AiSkirmishSubState : AiEngageSubState
         LayerMask occlusion = dog.sensor != null ? dog.sensor.occlusionLayers : 0;
         Vector3 targetChest = targetPos + Vector3.up * 1.25f;
 
+        // 65% chance of a quick, jerky street lunge; 35% chance of a steadier GTA sidestep
+        bool isQuickLunge = Random.value < 0.65f;
+
         for (int i = 0; i < 2; i++)
         {
             float side = i == 0 ? startSide : -startSide;
+            float sideDist = isQuickLunge ? Random.Range(1.2f, 2.1f) : Random.Range(1.7f, 2.8f);
+            float fwdOffset = isQuickLunge ? Random.Range(-0.45f, 0.85f) : Random.Range(-0.7f, 0.7f);
+
             Vector3 candidate = dog.transform.position
-                + right * (side * Random.Range(1.5f, 2.6f))
-                + forward * Random.Range(-0.7f, 0.7f);
+                + right * (side * sideDist)
+                + forward * fwdOffset;
 
             if (!NavMesh.SamplePosition(candidate, out NavMeshHit hit, 2f, dog.agent.areaMask))
                 continue;
@@ -178,7 +208,14 @@ public class AiSkirmishSubState : AiEngageSubState
             if (occlusion != 0 && Physics.Linecast(targetChest, hit.position + Vector3.up * 1.25f, occlusion))
                 continue;
 
-            StartStep(dog, hit.position, walkSpeed * Random.Range(0.65f, 0.85f), backingOff: false);
+            // Keep lunge speed just under AiLookAt's (walkCap + 0.7f) sprint cutoff so gun stays UP
+            float stepSpeed = isQuickLunge
+                ? Mathf.Min(walkSpeed * Random.Range(1.08f, 1.18f), walkSpeed + 0.55f)
+                : walkSpeed * Random.Range(0.75f, 0.92f);
+
+            float accel = isQuickLunge ? LungeAcceleration : Mathf.Max(baseAcceleration, 12f);
+
+            StartStep(dog, hit.position, stepSpeed, accel, backingOff: false, isLunge: isQuickLunge);
             return true;
         }
 
@@ -227,20 +264,23 @@ public class AiSkirmishSubState : AiEngageSubState
             if (occlusion != 0 && Physics.Linecast(targetChest, hit.position + Vector3.up * 1.25f, occlusion))
                 continue;
 
-            StartStep(dog, hit.position, walkSpeed * Random.Range(0.85f, 1.0f), backingOff: false);
+            float macroSpeed = Mathf.Min(walkSpeed * Random.Range(0.95f, 1.1f), walkSpeed + 0.45f);
+            StartStep(dog, hit.position, macroSpeed, Mathf.Max(baseAcceleration, 14f), backingOff: false, isLunge: false);
             return true;
         }
 
         return false;
     }
 
-    private void StartStep(Dog dog, Vector3 destination, float speed, bool backingOff)
+    private void StartStep(Dog dog, Vector3 destination, float speed, float acceleration, bool backingOff, bool isLunge)
     {
         dog.npc.isCrouching = false;
+        dog.agent.acceleration = acceleration;
         dog.agent.speed = speed;
         dog.npc.canMove = true;
         isRepositioningStep = true;
         isBackingOff = backingOff;
+        lastStepWasLunge = isLunge;
         stepElapsed = 0f;
         dog.npc.SetDestination?.Invoke(destination);
     }
@@ -248,6 +288,10 @@ public class AiSkirmishSubState : AiEngageSubState
     public void Exit(Dog dog)
     {
         SafeResetPath(dog);
+        if (dog.agent != null)
+        {
+            dog.agent.acceleration = baseAcceleration;
+        }
         dog.npc.canMove = false;
         if (!dog.npc.inCover) dog.npc.isCrouching = false;
     }

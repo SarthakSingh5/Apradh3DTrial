@@ -236,6 +236,18 @@ public class NpcLook : NpcComponent
             isFacingAwayWhileMoving = false;
             animatorTurnParameter = Mathf.Lerp(animatorTurnParameter, 0f, animatorTurnSmoothing * Time.deltaTime);
 
+            // During ForceAim (Investigate / Ambush), align body straight forward down the path
+            if (npc.currentAimMode == AimMode.ForceAim)
+            {
+                Quaternion lookRot = Quaternion.LookRotation(flatToTarget);
+                npc.transform.rotation = Quaternion.RotateTowards(
+                    npc.transform.rotation,
+                    lookRot,
+                    moveAlignSpeed * Time.deltaTime
+                );
+                return;
+            }
+
             // Gun-up combat movement (Skirmish micro/macro steps & backpedaling):
             // Keep body oriented toward target within natural sideways aim limits
             float limit = (signedAngle < 0f) ? maxLeftAimAngle : maxRightAimAngle;
