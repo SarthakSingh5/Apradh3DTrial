@@ -82,8 +82,9 @@ public class NpcAnimator : NpcComponent
         float rightSpeed = Vector3.Dot(npc.velocity, npc.transform.right);
         float flatSpeed = new Vector3(npc.velocity.x, 0f, npc.velocity.z).magnitude;
 
-        npc.anim.SetFloat("Speed", forwardSpeed, 0.12f, dt);
-        npc.anim.SetFloat("StrafeSpeed", rightSpeed, 0.12f, dt);
+        float moveDamp = npc.Aiming ? 0.05f : 0.12f;
+        npc.anim.SetFloat("Speed", forwardSpeed, moveDamp, dt);
+        npc.anim.SetFloat("StrafeSpeed", rightSpeed, moveDamp, dt);
 
         // --- 2. TURNING ---
         currentYRotation = npc.transform.eulerAngles.y;
@@ -215,7 +216,7 @@ public class NpcAnimator : NpcComponent
 
         float springAccel = -springStiffness * postureSpringOffset - springDamping * postureSpringVel;
         postureSpringVel += springAccel * dt;
-        postureSpringOffset = Mathf.Clamp(postureSpringOffset + postureSpringVel * dt, -0.45f, 0.12f);
+        postureSpringOffset = Mathf.Clamp(postureSpringOffset + postureSpringVel * dt, -0.65f, 0.15f);
 
         float finalPosture = npc.isCrouching ? 0f : Mathf.Clamp01(currentPosture + postureSpringOffset);
         npc.currentPosture = finalPosture;

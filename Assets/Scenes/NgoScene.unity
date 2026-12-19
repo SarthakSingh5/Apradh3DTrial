@@ -53652,29 +53652,33 @@ PrefabInstance:
       propertyPath: CameraTarget
       value: 
       objectReference: {fileID: 438310799}
+    - target: {fileID: 2245622767981270595, guid: b6f480d074d18e24095958ba41eb3609, type: 3}
+      propertyPath: m_Acceleration
+      value: 12
+      objectReference: {fileID: 0}
     - target: {fileID: 3174037510294598156, guid: b6f480d074d18e24095958ba41eb3609, type: 3}
       propertyPath: springDamping
-      value: 9
+      value: 6.5
       objectReference: {fileID: 0}
     - target: {fileID: 3174037510294598156, guid: b6f480d074d18e24095958ba41eb3609, type: 3}
       propertyPath: springStiffness
-      value: 65
+      value: 48
       objectReference: {fileID: 0}
     - target: {fileID: 3174037510294598156, guid: b6f480d074d18e24095958ba41eb3609, type: 3}
       propertyPath: stepPlantImpulse
-      value: 3
+      value: 4.8
       objectReference: {fileID: 0}
     - target: {fileID: 3174037510294598156, guid: b6f480d074d18e24095958ba41eb3609, type: 3}
       propertyPath: shotBounceImpulse
-      value: 3.2
+      value: 4.5
       objectReference: {fileID: 0}
     - target: {fileID: 3174037510294598156, guid: b6f480d074d18e24095958ba41eb3609, type: 3}
       propertyPath: weightShiftImpulse
-      value: 2.5
+      value: 5.5
       objectReference: {fileID: 0}
     - target: {fileID: 3174037510294598156, guid: b6f480d074d18e24095958ba41eb3609, type: 3}
       propertyPath: maxCombatDriftAmount
-      value: 0.09
+      value: 0.24
       objectReference: {fileID: 0}
     - target: {fileID: 3737948317755165361, guid: b6f480d074d18e24095958ba41eb3609, type: 3}
       propertyPath: m_Name

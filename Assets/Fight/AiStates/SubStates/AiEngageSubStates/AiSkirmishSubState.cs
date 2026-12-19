@@ -5,7 +5,7 @@ public class AiSkirmishSubState : AiEngageSubState
 {
     private const float MaxRingDistance = 18f;
     private const float PersonalSpaceDistance = 3.5f;
-    private const float LungeAcceleration = 24f;
+    private const float LungeAcceleration = 30f;
     private const float StepBackAcceleration = 18f;
 
     private float duration;
@@ -191,7 +191,7 @@ public class AiSkirmishSubState : AiEngageSubState
         for (int i = 0; i < 2; i++)
         {
             float side = i == 0 ? startSide : -startSide;
-            float sideDist = isQuickLunge ? Random.Range(1.2f, 2.1f) : Random.Range(1.7f, 2.8f);
+            float sideDist = isQuickLunge ? Random.Range(2.2f, 3.4f) : Random.Range(1.7f, 2.8f);
             float fwdOffset = isQuickLunge ? Random.Range(-0.45f, 0.85f) : Random.Range(-0.7f, 0.7f);
 
             Vector3 candidate = dog.transform.position
@@ -208,12 +208,15 @@ public class AiSkirmishSubState : AiEngageSubState
             if (occlusion != 0 && Physics.Linecast(targetChest, hit.position + Vector3.up * 1.25f, occlusion))
                 continue;
 
-            // Keep lunge speed just under AiLookAt's (walkCap + 0.7f) sprint cutoff so gun stays UP
+            // Unlock fast combat-jog lunges (~4.8–5.3 m/s) while staying under AiLookAt's sprint cutoff
+            float runSpeed = Mathf.Max(dog.npc.RunSpeed, walkSpeed + 2.0f);
+            float maxLungeSpeed = Mathf.Lerp(walkSpeed, runSpeed, 0.72f);
+
             float stepSpeed = isQuickLunge
-                ? Mathf.Min(walkSpeed * Random.Range(1.08f, 1.18f), walkSpeed + 0.55f)
+                ? Mathf.Clamp(walkSpeed * Random.Range(1.38f, 1.55f), walkSpeed + 1.0f, maxLungeSpeed)
                 : walkSpeed * Random.Range(0.75f, 0.92f);
 
-            float accel = isQuickLunge ? LungeAcceleration : Mathf.Max(baseAcceleration, 12f);
+            float accel = isQuickLunge ? LungeAcceleration : baseAcceleration;
 
             StartStep(dog, hit.position, stepSpeed, accel, backingOff: false, isLunge: isQuickLunge);
             return true;
