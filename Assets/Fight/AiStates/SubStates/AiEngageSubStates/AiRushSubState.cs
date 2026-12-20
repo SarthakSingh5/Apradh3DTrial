@@ -5,6 +5,7 @@ public class AiRushSubState : AiEngageSubState
 {
     private float elapsed;
     private float maxDuration;
+    private float rushStopDist;
     private bool launched;
 
     public void Enter(Dog dog)
@@ -13,7 +14,10 @@ public class AiRushSubState : AiEngageSubState
         maxDuration = Random.Range(2.0f, 3.0f);
         launched = false;
 
-        if (dog.targeting.TargetDistance <= 5.2f)
+        Shooter shooter = dog.npc.weapon != null ? dog.npc.weapon.shooter : null;
+        rushStopDist = shooter != null ? shooter.GetAiRushStopDistance() : 4.5f;
+
+        if (dog.targeting.TargetDistance <= rushStopDist + 0.7f)
         {
             dog.npc.OnTaskComplete?.Invoke();
             return;
@@ -25,12 +29,23 @@ public class AiRushSubState : AiEngageSubState
         if (fromTarget.sqrMagnitude < 0.01f) fromTarget = -dog.transform.forward;
         fromTarget.Normalize();
 
-        Vector3 offsetDir = Quaternion.Euler(0f, Random.Range(-30f, 30f), 0f) * fromTarget;
-        Vector3 rushPoint = targetPos + offsetDir * Random.Range(4.0f, 5.5f);
+        TeamIdentifier myTeam = dog.targeting.MyTeam;
+        float minAllowedDist = Mathf.Max(2.5f, rushStopDist * 0.78f);
 
-        if (NavMesh.SamplePosition(rushPoint, out NavMeshHit hit, 3.0f, dog.agent.areaMask)
-            && Vector3.Distance(hit.position, targetPos) >= 3.5f)
+        for (int i = 0; i < 3; i++)
         {
+            Vector3 offsetDir = Quaternion.Euler(0f, Random.Range(-35f, 35f), 0f) * fromTarget;
+            Vector3 rushPoint = targetPos + offsetDir * Random.Range(rushStopDist * 0.9f, rushStopDist * 1.25f);
+
+            if (!NavMesh.SamplePosition(rushPoint, out NavMeshHit hit, 3.0f, dog.agent.areaMask))
+                continue;
+
+            if (Vector3.Distance(hit.position, targetPos) < minAllowedDist)
+                continue;
+
+            if (myTeam != null && TeamBlackboard.IsNearDangerZone(myTeam.team, hit.position))
+                continue;
+
             float runSpeed = dog.config != null ? dog.config.runSpeed : dog.npc.RunSpeed;
             dog.npc.isCrouching = false;
             dog.npc.isRelocating = true;
@@ -38,11 +53,10 @@ public class AiRushSubState : AiEngageSubState
             dog.npc.canMove = true;
             dog.npc.SetDestination?.Invoke(hit.position);
             launched = true;
+            return;
         }
-        else
-        {
-            dog.npc.OnTaskComplete?.Invoke();
-        }
+
+        dog.npc.OnTaskComplete?.Invoke();
     }
 
     public void Update(Dog dog)
@@ -52,7 +66,7 @@ public class AiRushSubState : AiEngageSubState
         elapsed += Time.deltaTime;
         float dist = dog.targeting.TargetDistance;
 
-        bool closeEnough = dist <= 4.5f;
+        bool closeEnough = dist <= rushStopDist;
         bool arrived = elapsed > 0.3f
             && !dog.agent.pathPending
             && dog.agent.remainingDistance <= dog.agent.stoppingDistance + 0.5f;

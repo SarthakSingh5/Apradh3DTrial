@@ -170,8 +170,7 @@ public class Npc : MonoBehaviour
 
 
     [HideInInspector] public bool isTurnDrivenByLook = false;
-    [HideInInspector] public bool isRelocating = false;
-
+    [HideInInspector] public bool isRelocating = false; 
     public void AddPressure(float amount)
     {
         if (!Alive) return;

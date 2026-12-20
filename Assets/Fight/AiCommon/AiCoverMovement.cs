@@ -339,8 +339,20 @@ public class AiCoverMovement : MonoBehaviour
     [Tooltip("Requires the target to be on the opposite side of the wall. Lower = stricter.")]
     public float HideSensitivity = -0.6f;
 
-    [Range(0, 5f)]
-    public float Updatefrequency = 5f;
+    [Header("Anti-Magnetism & Search Budget")]
+    public float MaxCoverSearchDistance = 12f;
+    public int MaxDryPeeksBeforeLeaving = 2;
+
+    [Header("Utility Scoring & Tactical Leapfrog")]
+    [Tooltip("Verifies only the #1/#2 pure-math winners with cheap Linecasts before sprinting (only when target is in sight).")]
+    public bool VerifyTopCandidatesWithLinecast = true;
+    [Range(0f, 1f)] public float CompromisedLeapfrogChanceCalm = 0.45f;
+    [Range(0f, 1f)] public float CompromisedLeapfrogChanceHighPressure = 0.65f;
+    [Range(0f, 1f)] public float DryPeekLeapfrogChance = 0.40f;
+    [Range(0f, 1f)] public float PatienceLeapfrogChance = 0.45f;
+    [Range(0f, 1f)] public float OffensiveLeapfrogChance = 0.50f;
+    public int MaxLeapfrogsPerVisit = 1;
+    public float AllyCoverSpreadRadius = 4.0f;
 
     [Header("Peeking Settings")]
     public float PeekOffsetDistance = 1f;
@@ -348,26 +360,41 @@ public class AiCoverMovement : MonoBehaviour
     public float PeekDuration = 3f;
 
     [Header("Tactical Memory")]
-    public float BlacklistResetDistance = 4.0f; // Target must move this far to un-blacklist a cover
+    public float BlacklistResetDistance = 4.0f;
+
+    [Header("Stuck Protection")]
+    public float MoveToCoverTimeout = 6.0f;
+    public float PeekMoveTimeout = 2.5f;
 
     private Coroutine peekCoroutine = null;
     private Coroutine movementCoroutine = null;
     private Collider[] Colliders = new Collider[200];
+    private readonly Vector3[] occupiedCoverPositions = new Vector3[32];
 
     private Vector3 safeHidePosition;
     public bool isPeeking = false;
     private CoverSpline currentCover;
     public bool failedToFindCover = false;
+    public bool WasCoverCompromised { get; private set; }
 
-    // THE BLACKLIST: Stores a failed cover and the exact TargetPosition when it failed
     private Dictionary<CoverSpline, Vector3> blacklistedCovers = new Dictionary<CoverSpline, Vector3>();
+
+    // Shared static caches across all NPCs (zero repeated height raycasts + frame-budgeted searches)
+    private static readonly Dictionary<CoverSpline, bool> cachedLowCoverMap = new Dictionary<CoverSpline, bool>(128);
+    private static int lastSearchFrame = -1;
+    private static int searchesThisFrame = 0;
+    private const int MaxCoverSearchesPerFrame = 2;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetStaticCaches()
+    {
+        cachedLowCoverMap.Clear();
+        lastSearchFrame = -1;
+        searchesThisFrame = 0;
+    }
 
     [Tooltip("Layers that block bullets/vision (e.g., Default, Environment, Obstacles)")]
     public LayerMask VisionBlockingLayers;
-
-    [Header("Tactical Movement")]
-    [Tooltip("How many times the AI will shoot before moving to flank")]
-    public int MaxPeeksBeforeMoving = 3;
 
     [Header("Flank Reaction")]
     [Tooltip("How often (seconds) to check if our current cover has been flanked.")]
@@ -377,9 +404,7 @@ public class AiCoverMovement : MonoBehaviour
     public float FlankBreakSensitivity = -0.2f;
 
     [Header("Low Cover Settings")]
-    [Tooltip("Height above ground to probe. Hit = High Cover, Miss = Low Cover.")]
     public float HighCoverCheckHeight = 1.4f;
-    [Tooltip("How far into the obstacle to probe from the cover midpoint.")]
     public float CoverProbeDistance = 2.0f;
     public float LowCoverStandingEyeHeight = 1.5f;
     [Range(0.5f, 0.95f)] public float MinPostureToShoot = 0.75f;
@@ -387,19 +412,40 @@ public class AiCoverMovement : MonoBehaviour
     private bool isCurrentCoverLow = false;
     private bool isRisingToPeek = false;
     private bool forceReevaluateCover = false;
-    private int currentPeekCount = 0;
+    private bool preferLeapfrogNext = false;
+    private bool preferAdvanceNext = false;
+    private bool sawTargetDuringCurrentPeek = false;
+    private int consecutiveDryPeeks = 0;
+    private int leapfrogsUsed = 0;
+    private float coverCooldownUntil = 0f;
 
     private Dog myDog;
     private AiFireDirector fireDirector;
+
+    public bool IsOnCoverCooldown => Time.time < coverCooldownUntil;
+
+    public void StartCoverCooldown(float minSeconds = 5.5f, float maxSeconds = 9.5f)
+    {
+        coverCooldownUntil = Time.time + Random.Range(minSeconds, maxSeconds);
+    }
 
     public void StartHiding(Dog dog)
     {
         myDog = dog;
         fireDirector = dog.GetComponent<AiFireDirector>() ?? GetComponent<AiFireDirector>();
-        myDog.agent.updateRotation = false; // PERMANENTLY LOCK NAVMESH ROTATION
 
         StopHiding(dog);
-        currentPeekCount = 0;
+
+        failedToFindCover = false;
+        WasCoverCompromised = false;
+        consecutiveDryPeeks = 0;
+        leapfrogsUsed = 0;
+        preferLeapfrogNext = false;
+        preferAdvanceNext = false;
+        dog.npc.canMove = true;
+        dog.agent.isStopped = false;
+        dog.agent.updateRotation = false;
+
         movementCoroutine = StartCoroutine(Hide(dog));
         peekCoroutine = StartCoroutine(PeekAtTargetRoutine(dog));
     }
@@ -415,15 +461,18 @@ public class AiCoverMovement : MonoBehaviour
         isRisingToPeek = false;
         isCurrentCoverLow = false;
         forceReevaluateCover = false;
+        preferLeapfrogNext = false;
+        preferAdvanceNext = false;
+        WasCoverCompromised = false;
         dog.npc.inCover = false;
         dog.npc.isCrouching = false;
+        dog.npc.isRelocating = false;
 
         if (dog.npc.currentAimMode == AimMode.ForceLower)
         {
             dog.npc.currentAimMode = AimMode.AutoCombat;
         }
 
-        // --- FREE THE COVER WHEN LEAVING STATE ---
         if (currentCover != null && currentCover.Occupant == dog.gameObject)
         {
             currentCover.Occupant = null;
@@ -432,9 +481,33 @@ public class AiCoverMovement : MonoBehaviour
         currentCover = null;
     }
 
+    // Called by AiHoldCoverSubState when the cover stay timer expires: rolls leapfrog vs open breakout
+    public bool TryTriggerPatienceLeapfrog(Dog dog)
+    {
+        if (currentCover == null || isPeeking || isRisingToPeek || leapfrogsUsed >= MaxLeapfrogsPerVisit)
+        {
+            return false;
+        }
+
+        if (Random.value >= PatienceLeapfrogChance)
+        {
+            return false;
+        }
+
+        if (dog != null && dog.targeting != null && dog.targeting.HasTarget)
+        {
+            blacklistedCovers[currentCover] = dog.targeting.TargetPosition;
+        }
+
+        consecutiveDryPeeks = 0;
+        preferLeapfrogNext = true;
+        preferAdvanceNext = Random.value < 0.55f;
+        forceReevaluateCover = true;
+        return true;
+    }
+
     private void OnDisable()
     {
-        // Safety guard: always release reserved cover if NPC dies or gets disabled
         if (currentCover != null && myDog != null && currentCover.Occupant == myDog.gameObject)
         {
             currentCover.Occupant = null;
@@ -442,49 +515,50 @@ public class AiCoverMovement : MonoBehaviour
         currentCover = null;
     }
 
-    public bool HasAnyCover(Vector3 TargetPosition)
+    private float GetSearchRadius()
     {
-        int hits = Physics.OverlapSphereNonAlloc(transform.position, LineOfSightChecker.Collider.radius, Colliders, HidableLayers);
-        int validHits = 0;
+        return LineOfSightChecker != null && LineOfSightChecker.Collider != null
+            ? Mathf.Min(LineOfSightChecker.Collider.radius, MaxCoverSearchDistance)
+            : MaxCoverSearchDistance;
+    }
+
+    public bool HasAnyCover(Vector3 TargetPosition, GameObject requester = null)
+    {
+        GameObject ownerObj = requester != null ? requester : (myDog != null ? myDog.gameObject : gameObject);
+        TeamIdentifier myTeam = myDog != null && myDog.targeting != null ? myDog.targeting.MyTeam : null;
+
+        int hits = Physics.OverlapSphereNonAlloc(transform.position, GetSearchRadius(), Colliders, HidableLayers);
+        float minTargetDistSqr = MinTargetDistance * MinTargetDistance;
+        float resetDistSqr = BlacklistResetDistance * BlacklistResetDistance;
 
         for (int i = 0; i < hits; i++)
         {
             if (Colliders[i] != null && Colliders[i].TryGetComponent<CoverSpline>(out var spline))
             {
-                // --- RESERVATION CHECK ---
-                if (spline.Occupant != null && spline.Occupant != gameObject)
-                {
-                    continue;
-                }
+                if (spline.Occupant != null && spline.Occupant != ownerObj) continue;
 
-                // --- TACTICAL MEMORY SYNC ---
                 if (blacklistedCovers.TryGetValue(spline, out Vector3 failedPlayerPos))
                 {
-                    if (Vector3.Distance(TargetPosition, failedPlayerPos) < BlacklistResetDistance)
-                    {
-                        continue;
-                    }
+                    if ((TargetPosition - failedPlayerPos).sqrMagnitude < resetDistSqr) continue;
                 }
 
-                // --- STANDARD COVER MATH ---
-                if (Vector3.Distance(spline.transform.position, TargetPosition) >= MinTargetDistance)
-                {
-                    Vector3 dirToTarget = (TargetPosition - spline.transform.position).normalized;
-                    float coverAngle = Vector3.Dot(spline.transform.forward, dirToTarget);
+                if (myTeam != null && TeamBlackboard.IsNearDangerZone(myTeam.team, spline.transform.position)) continue;
 
-                    if (coverAngle <= HideSensitivity)
-                    {
-                        validHits++;
-                    }
+                Vector3 toTarget = TargetPosition - spline.transform.position;
+                if (toTarget.sqrMagnitude < minTargetDistSqr) continue;
+
+                if (Vector3.Dot(spline.transform.forward, toTarget.normalized) <= HideSensitivity)
+                {
+                    return true;
                 }
             }
         }
-        return validHits > 0;
+        return false;
     }
 
     private void Update()
     {
-        if (myDog == null) return;
+        if (myDog == null || movementCoroutine == null) return;
 
         if (myDog.npc.inCover)
         {
@@ -494,7 +568,7 @@ public class AiCoverMovement : MonoBehaviour
                 dirToTarget.y = 0;
                 if (dirToTarget.sqrMagnitude > 0.01f)
                 {
-                    myDog.npc.LookAt?.Invoke(myDog.targeting.TargetPosition);
+                    myDog.npc.LookAt?.Invoke(myDog.targeting.TargetPosition + Vector3.up * 1.5f);
                 }
             }
             else if (currentCover != null)
@@ -532,75 +606,175 @@ public class AiCoverMovement : MonoBehaviour
                 continue;
             }
 
-            Vector3 TargetPosition = dog.targeting.TargetPosition;
-            int hits = Physics.OverlapSphereNonAlloc(dog.npc.transform.position, LineOfSightChecker.Collider.radius, Colliders, HidableLayers);
-
-            CoverSpline bestSpline = null;
-            float shortestDist = Mathf.Infinity;
-            Vector3 bestSafePoint = Vector3.zero;
-
-            for (int i = 0; i < hits; i++)
+            // Frame-budgeted search (prevents herd spikes when 8-10 defenders grab cover at once)
+            while (!TryConsumeSearchBudget())
             {
-                if (Colliders[i] != null && Colliders[i].TryGetComponent<CoverSpline>(out var spline))
+                yield return null;
+            }
+
+            if (!dog.targeting.HasTarget) continue;
+
+            bool isLeapfrogging = preferLeapfrogNext && currentCover != null;
+            bool isAdvancingLeapfrog = isLeapfrogging && preferAdvanceNext;
+            preferLeapfrogNext = false;
+            preferAdvanceNext = false;
+
+            Vector3 TargetPosition = dog.targeting.TargetPosition;
+            Vector3 npcPos = dog.npc.transform.position;
+            TeamIdentifier myTeam = dog.targeting.MyTeam;
+            float walkSpeed = dog.config != null ? dog.config.walkSpeed : dog.npc.WalkSpeed;
+            float runSpeed = dog.config != null ? dog.config.runSpeed : dog.npc.RunSpeed;
+
+            int hits = Physics.OverlapSphereNonAlloc(npcPos, GetSearchRadius(), Colliders, HidableLayers);
+
+            // Pass 1 (Zero-GC): Collect occupied ally cover positions for squad spread scoring
+            int occupiedCount = 0;
+            for (int i = 0; i < hits && occupiedCount < occupiedCoverPositions.Length; i++)
+            {
+                if (Colliders[i] != null && Colliders[i].TryGetComponent<CoverSpline>(out var occSpline))
                 {
-                    // --- RESERVATION CHECK ---
-                    if (spline.Occupant != null && spline.Occupant != dog.gameObject)
+                    if (occSpline.Occupant != null && occSpline.Occupant != dog.gameObject)
                     {
-                        continue;
-                    }
-
-                    // --- 1. TACTICAL MEMORY CHECK ---
-                    if (blacklistedCovers.TryGetValue(spline, out Vector3 failedPlayerPos))
-                    {
-                        if (Vector3.Distance(TargetPosition, failedPlayerPos) < BlacklistResetDistance)
-                        {
-                            continue;
-                        }
-                        else
-                        {
-                            blacklistedCovers.Remove(spline);
-                        }
-                    }
-
-                    // --- 2. STANDARD COVER MATH ---
-                    if (Vector3.Distance(spline.transform.position, TargetPosition) < MinTargetDistance) continue;
-
-                    Vector3 dirToTarget = (TargetPosition - spline.transform.position).normalized;
-                    float coverAngle = Vector3.Dot(spline.transform.forward, dirToTarget);
-
-                    if (coverAngle > HideSensitivity) continue;
-
-                    Vector3 optimalPt = GetOptimalAnchorPoint(spline, TargetPosition, dog.npc.transform.position);
-
-                    if (NavMesh.SamplePosition(optimalPt, out NavMeshHit navHit, 2f, dog.agent.areaMask))
-                    {
-                        optimalPt = navHit.position;
-                    }
-
-                    float distToWall = Vector3.Distance(dog.npc.transform.position, optimalPt);
-
-                    if (distToWall < shortestDist)
-                    {
-                        shortestDist = distToWall;
-                        bestSpline = spline;
-                        bestSafePoint = optimalPt;
+                        occupiedCoverPositions[occupiedCount++] = occSpline.transform.position;
                     }
                 }
             }
 
+            // Compute preferred combat range from weapon stats
+            float preferredRange = GetPreferredWeaponRange(dog);
+            Vector3 toEnemyFlat = TargetPosition - npcPos;
+            toEnemyFlat.y = 0f;
+            float distNpcToTarget = toEnemyFlat.magnitude;
+            Vector3 dirToEnemy = distNpcToTarget > 0.1f ? (toEnemyFlat / distNpcToTarget) : dog.npc.transform.forward;
+            Vector3 lateralAxis = Vector3.Cross(Vector3.up, dirToEnemy);
+
+            // Pass 2 (Pure Math, Zero Raycasts, Zero NavMesh calls): Score & keep Top 2 candidates
+            CoverSpline bestSpline = null;
+            Vector3 bestRawAnchor = Vector3.zero;
+            float bestScore = float.NegativeInfinity;
+
+            CoverSpline secondSpline = null;
+            Vector3 secondRawAnchor = Vector3.zero;
+            float secondScore = float.NegativeInfinity;
+
+            float minTargetDistSqr = MinTargetDistance * MinTargetDistance;
+            float resetDistSqr = BlacklistResetDistance * BlacklistResetDistance;
+            float spreadRadiusSqr = AllyCoverSpreadRadius * AllyCoverSpreadRadius;
+
+            for (int i = 0; i < hits; i++)
+            {
+                if (Colliders[i] == null || !Colliders[i].TryGetComponent<CoverSpline>(out var spline))
+                    continue;
+
+                if (isLeapfrogging && spline == currentCover) continue;
+                if (spline.Occupant != null && spline.Occupant != dog.gameObject) continue;
+
+                if (blacklistedCovers.TryGetValue(spline, out Vector3 failedPlayerPos))
+                {
+                    if ((TargetPosition - failedPlayerPos).sqrMagnitude < resetDistSqr) continue;
+                    blacklistedCovers.Remove(spline);
+                }
+
+                if (myTeam != null && TeamBlackboard.IsNearDangerZone(myTeam.team, spline.transform.position)) continue;
+
+                Vector3 toTarget = TargetPosition - spline.transform.position;
+                float distToTargetSqr = toTarget.sqrMagnitude;
+                if (distToTargetSqr < minTargetDistSqr) continue;
+
+                float distToTarget = Mathf.Sqrt(distToTargetSqr);
+                Vector3 dirCoverToTarget = toTarget / distToTarget;
+                float coverAngle = Vector3.Dot(spline.transform.forward, dirCoverToTarget);
+                if (coverAngle > HideSensitivity) continue;
+
+                Vector3 rawAnchor = GetOptimalAnchorPoint(spline, TargetPosition, npcPos);
+
+                float score = EvaluateCoverUtility(
+                    spline,
+                    rawAnchor,
+                    npcPos,
+                    TargetPosition,
+                    dirToEnemy,
+                    lateralAxis,
+                    coverAngle,
+                    distNpcToTarget,
+                    distToTarget,
+                    preferredRange,
+                    myTeam,
+                    occupiedCount,
+                    spreadRadiusSqr,
+                    isLeapfrogging,
+                    isAdvancingLeapfrog
+                );
+
+                if (score > bestScore)
+                {
+                    secondScore = bestScore;
+                    secondSpline = bestSpline;
+                    secondRawAnchor = bestRawAnchor;
+
+                    bestScore = score;
+                    bestSpline = spline;
+                    bestRawAnchor = rawAnchor;
+                }
+                else if (score > secondScore)
+                {
+                    secondScore = score;
+                    secondSpline = spline;
+                    secondRawAnchor = rawAnchor;
+                }
+            }
+
+            // Pass 3 (Top-2 Cheap Linecast Verify): Only verify when target is visible (prevents Cover-vs-Cover false blacklists)
+            CoverSpline chosenSpline = null;
+            Vector3 chosenRawAnchor = Vector3.zero;
+            bool verifyLos = VerifyTopCandidatesWithLinecast && dog.targeting.TargetInSight;
+
             if (bestSpline != null)
             {
-                bool isNewCover = (currentCover != bestSpline);
+                if (!verifyLos || HasQuickLineOfFire(bestSpline, bestRawAnchor, TargetPosition))
+                {
+                    chosenSpline = bestSpline;
+                    chosenRawAnchor = bestRawAnchor;
+                }
+                else
+                {
+                    blacklistedCovers[bestSpline] = TargetPosition;
 
-                // --- RELEASE OLD COVER ---
+                    if (secondSpline != null)
+                    {
+                        if (HasQuickLineOfFire(secondSpline, secondRawAnchor, TargetPosition))
+                        {
+                            chosenSpline = secondSpline;
+                            chosenRawAnchor = secondRawAnchor;
+                        }
+                        else
+                        {
+                            blacklistedCovers[secondSpline] = TargetPosition;
+                        }
+                    }
+                }
+            }
+
+            if (chosenSpline != null)
+            {
+                // Single NavMesh.SamplePosition on the verified winner only
+                Vector3 bestSafePoint = NavMesh.SamplePosition(chosenRawAnchor, out NavMeshHit navHit, 2f, dog.agent.areaMask)
+                    ? navHit.position
+                    : chosenRawAnchor;
+
+                bool isNewCover = (currentCover != chosenSpline);
+
                 if (isNewCover && currentCover != null && currentCover.Occupant == dog.gameObject)
                 {
                     currentCover.Occupant = null;
                 }
 
-                currentCover = bestSpline;
+                if (isLeapfrogging && isNewCover)
+                {
+                    leapfrogsUsed++;
+                }
 
-                // --- CLAIM NEW COVER ---
+                currentCover = chosenSpline;
                 currentCover.Occupant = dog.gameObject;
 
                 if (isNewCover)
@@ -620,34 +794,77 @@ public class AiCoverMovement : MonoBehaviour
                         dog.npc.currentAimMode = AimMode.AutoCombat;
                     }
 
+                    dog.npc.canMove = true;
+                    dog.agent.isStopped = false;
                     dog.npc.SetDestination?.Invoke(safeHidePosition);
+                    yield return null;
 
-                    // --- DYNAMIC DANGER ZONE RUNNING LOOP ---
-                    float dangerZoneRadius = 6.0f;
+                    // Tighter danger zone during Cover-to-Cover bounds so leapfrogs visibly stay hunched-sprint
+                    float dangerZoneRadius = isLeapfrogging ? 3.5f : 6.0f;
+                    float moveElapsed = 0f;
+                    bool reachedCover = true;
 
                     while (!AgentReachedDestination(dog.agent))
                     {
+                        if (!dog.targeting.HasTarget)
+                        {
+                            reachedCover = false;
+                            break;
+                        }
+
+                        dog.npc.canMove = true;
+                        if (dog.agent.isStopped) dog.agent.isStopped = false;
+
+                        moveElapsed += Time.deltaTime;
+                        bool partialPath = !dog.agent.pathPending && dog.agent.pathStatus == NavMeshPathStatus.PathPartial;
+
+                        if (moveElapsed >= MoveToCoverTimeout || partialPath)
+                        {
+                            if (currentCover != null)
+                            {
+                                blacklistedCovers[currentCover] = dog.targeting.TargetPosition;
+                                if (currentCover.Occupant == dog.gameObject)
+                                {
+                                    currentCover.Occupant = null;
+                                }
+                                currentCover = null;
+                            }
+
+                            failedToFindCover = true;
+                            reachedCover = false;
+                            break;
+                        }
+
                         float distToPlayer = Vector3.Distance(dog.npc.transform.position, dog.targeting.TargetPosition);
 
                         if (distToPlayer <= dangerZoneRadius)
                         {
-                            dog.agent.speed = dog.config.walkSpeed;
+                            dog.npc.isRelocating = false;
+                            dog.agent.speed = walkSpeed;
                             dog.agent.updateRotation = false;
                         }
                         else
                         {
-                            dog.agent.speed = dog.config.runSpeed;
+                            dog.npc.isRelocating = true;
+                            dog.agent.speed = runSpeed;
                             dog.agent.updateRotation = true;
                         }
 
                         yield return null;
                     }
-                    // -----------------------------------------
+
+                    dog.npc.isRelocating = false;
+
+                    if (!reachedCover)
+                    {
+                        yield return null;
+                        continue;
+                    }
 
                     dog.npc.inCover = true;
                     dog.agent.updateRotation = false;
 
-                    isCurrentCoverLow = IsLowCover(currentCover, drawDebug: true);
+                    isCurrentCoverLow = GetIsLowCover(currentCover, drawDebug: true);
                     dog.npc.isCrouching = isCurrentCoverLow;
                     if (isCurrentCoverLow)
                     {
@@ -658,7 +875,7 @@ public class AiCoverMovement : MonoBehaviour
                 }
                 else if (!isPeeking && !isRisingToPeek)
                 {
-                    isCurrentCoverLow = IsLowCover(currentCover, drawDebug: true);
+                    isCurrentCoverLow = GetIsLowCover(currentCover, drawDebug: true);
                     dog.npc.isCrouching = isCurrentCoverLow;
                     if (isCurrentCoverLow)
                     {
@@ -672,30 +889,263 @@ public class AiCoverMovement : MonoBehaviour
                 {
                     currentCover.Occupant = null;
                 }
+                currentCover = null;
                 isCurrentCoverLow = false;
                 failedToFindCover = true;
                 dog.npc.inCover = false;
                 dog.npc.isCrouching = false;
+                dog.npc.isRelocating = false;
                 if (dog.npc.currentAimMode == AimMode.ForceLower)
                 {
                     dog.npc.currentAimMode = AimMode.AutoCombat;
                 }
+
+                yield return flankWait;
+                continue;
             }
 
-            // --- LIGHTWEIGHT FLANK CHECK LOOP ---
-            float elapsed = 0f;
-            while (elapsed < Updatefrequency)
+            // Lightweight monitor loop while safely in cover (zero OverlapSphere while safe!)
+            float timeInCurrentCover = 0f;
+            float nextOffensiveCheckTime = Time.time + Random.Range(2.4f, 3.8f);
+
+            while (dog.npc.inCover && currentCover != null && !failedToFindCover)
             {
                 yield return flankWait;
-                elapsed += checkStep;
+                timeInCurrentCover += checkStep;
 
-                if (forceReevaluateCover || IsCoverFlanked(dog))
+                // 1. Compromised cover check (Flanked / Rushed)
+                bool flanked = IsCoverFlanked(dog);
+                if (flanked)
+                {
+                    forceReevaluateCover = false;
+                    blacklistedCovers[currentCover] = dog.targeting.TargetPosition;
+
+                    float leapChance = (dog.npc.combatPressure >= 0.50f || IsWeaponReloadingOrEmpty(dog))
+                        ? CompromisedLeapfrogChanceHighPressure
+                        : CompromisedLeapfrogChanceCalm;
+
+                    if (leapfrogsUsed < MaxLeapfrogsPerVisit && Random.value < leapChance)
+                    {
+                        preferLeapfrogNext = true;
+                        preferAdvanceNext = false;
+                    }
+                    else
+                    {
+                        WasCoverCompromised = true;
+                        failedToFindCover = true;
+                    }
+                    break;
+                }
+
+                // 2. External re-evaluation (Damage leapfrog, Dry-peek leapfrog, Patience leapfrog)
+                if (forceReevaluateCover)
                 {
                     forceReevaluateCover = false;
                     break;
                 }
+
+                // 3. Offensive forward leapfrog (Target backed out of weapon range OR ally pinning them)
+                if (!isPeeking
+                    && !isRisingToPeek
+                    && !IsWeaponReloadingOrEmpty(dog)
+                    && leapfrogsUsed < MaxLeapfrogsPerVisit
+                    && timeInCurrentCover >= 2.2f
+                    && Time.time >= nextOffensiveCheckTime
+                    && dog.targeting.HasTarget)
+                {
+                    nextOffensiveCheckTime = Time.time + Random.Range(2.4f, 3.8f);
+
+                    Vector3 targetPosNow = dog.targeting.TargetPosition;
+                    float distNow = Vector3.Distance(dog.npc.transform.position, targetPosNow);
+                    float weaponRange = GetPreferredWeaponRange(dog);
+
+                    bool targetBackedOutOfRange = distNow > (weaponRange + 6.0f);
+                    bool allyPinningTarget = dog.targeting.MyTeam != null
+                        && distNow > (MinTargetDistance + 3.5f)
+                        && TeamBlackboard.IsPositionBeingPinned(dog.targeting.MyTeam.team, targetPosNow, dog.targeting.GetInstanceID());
+
+                    if ((targetBackedOutOfRange || allyPinningTarget) && Random.value < OffensiveLeapfrogChance)
+                    {
+                        blacklistedCovers[currentCover] = targetPosNow;
+                        preferLeapfrogNext = true;
+                        preferAdvanceNext = true;
+                        break;
+                    }
+                }
             }
         }
+    }
+
+    private float EvaluateCoverUtility(
+        CoverSpline spline,
+        Vector3 anchorPos,
+        Vector3 npcPos,
+        Vector3 targetPos,
+        Vector3 dirToEnemy,
+        Vector3 lateralAxis,
+        float coverAngle,
+        float distNpcToTarget,
+        float distCoverToTarget,
+        float preferredRange,
+        TeamIdentifier myTeam,
+        int occupiedCount,
+        float spreadRadiusSqr,
+        bool isLeapfrogging,
+        bool isAdvancingLeapfrog)
+    {
+        float score = 0f;
+
+        // 1. Protection angle (-1.0 is dead-on behind wall, -0.6 is angled edge)
+        score += (-coverAngle) * 6.0f;
+
+        // 2. Travel distance & path-safety penalty
+        Vector3 toAnchor = anchorPos - npcPos;
+        toAnchor.y = 0f;
+        float distToAnchor = toAnchor.magnitude;
+        score -= distToAnchor * 1.15f;
+
+        if (distToAnchor > 1.5f)
+        {
+            Vector3 moveDir = toAnchor / distToAnchor;
+            float towardEnemyDot = Vector3.Dot(moveDir, dirToEnemy);
+
+            if (isAdvancingLeapfrog)
+            {
+                // Reward closing ground cover-to-cover while still preferring slight angles over running dead-straight
+                float distGain = distNpcToTarget - distCoverToTarget;
+                if (distGain > 1.0f)
+                {
+                    score += Mathf.Min(distGain, 8.0f) * 1.75f;
+                }
+                if (towardEnemyDot > 0.85f)
+                {
+                    score -= (towardEnemyDot - 0.85f) * 10.0f;
+                }
+                if (distToAnchor < 3.0f) score -= 4.0f;
+            }
+            else
+            {
+                if (towardEnemyDot > 0.55f)
+                {
+                    score -= (towardEnemyDot - 0.55f) * 18.0f;
+                }
+
+                if (isLeapfrogging)
+                {
+                    float lateralShift = Mathf.Abs(Vector3.Dot(moveDir, lateralAxis));
+                    score += lateralShift * 5.5f;
+                    if (distToAnchor < 3.0f) score -= 4.0f;
+                }
+            }
+        }
+
+        // 3. Weapon range fit (SMGs/Shotguns prefer closer cover, Rifles prefer mid-range)
+        float rangeDelta = Mathf.Abs(distCoverToTarget - preferredRange);
+        score -= rangeDelta * 0.45f;
+
+        // 4. Multi-enemy crossfire protection via TeamBlackboard (pure math, 0 raycasts)
+        if (myTeam != null)
+        {
+            Vector3 safeForward = spline.transform.forward;
+            safeForward.y = 0f;
+            if (safeForward.sqrMagnitude > 0.001f)
+            {
+                int flankingThreats = TeamBlackboard.GetSecondaryThreatExposure(
+                    myTeam.team,
+                    spline.transform.position,
+                    safeForward.normalized,
+                    targetPos
+                );
+                score -= flankingThreats * 10.0f;
+            }
+        }
+
+        // 5. Squad spread (avoid clumping right next to an ally's occupied cover)
+        Vector3 splinePos = spline.transform.position;
+        for (int j = 0; j < occupiedCount; j++)
+        {
+            if ((splinePos - occupiedCoverPositions[j]).sqrMagnitude < spreadRadiusSqr)
+            {
+                score -= 7.0f;
+                break;
+            }
+        }
+
+        return score;
+    }
+
+    private float GetPreferredWeaponRange(Dog dog)
+    {
+        if (dog != null && dog.npc.weapon != null && dog.npc.weapon.shooter != null)
+        {
+            Shooter s = dog.npc.weapon.shooter;
+            return s.GetAiPreferredRange();
+        }
+        return 12f;
+    }
+
+    // Cheap Top-2 Linecast pre-check (stops 0.75m short of target so it never false-hits target's own collider)
+    private bool HasQuickLineOfFire(CoverSpline spline, Vector3 anchorPos, Vector3 targetPos)
+    {
+        float eyeHeight = (LowCoverStandingEyeHeight > 0.1f) ? LowCoverStandingEyeHeight : 1.5f;
+        Vector3 targetEye = targetPos + Vector3.up * eyeHeight;
+
+        if (GetIsLowCover(spline))
+        {
+            Vector3 standEye = anchorPos + Vector3.up * eyeHeight;
+            return HasClearLineShortOfTarget(standEye, targetEye);
+        }
+
+        Vector3 node0 = spline.GetWorldPoint(0);
+        Vector3 node1 = spline.GetWorldPoint(1);
+        Vector3 coverDir = (node1 - node0).normalized;
+
+        Vector3 normal0 = spline.GetSplineNormalWorld(0);
+        normal0.y = 0f;
+        normal0.Normalize();
+
+        Vector3 normal1 = spline.GetSplineNormalWorld(1);
+        normal1.y = 0f;
+        normal1.Normalize();
+
+        float outwardStep = 0.4f;
+        Vector3 eye0 = node0 - (coverDir * PeekOffsetDistance) + (normal0 * outwardStep) + Vector3.up * eyeHeight;
+        Vector3 nodeEye0 = node0 + Vector3.up * eyeHeight;
+
+        if (!Physics.Linecast(nodeEye0, eye0, VisionBlockingLayers, QueryTriggerInteraction.Ignore)
+            && HasClearLineShortOfTarget(eye0, targetEye))
+        {
+            return true;
+        }
+
+        Vector3 eye1 = node1 + (coverDir * PeekOffsetDistance) + (normal1 * outwardStep) + Vector3.up * eyeHeight;
+        Vector3 nodeEye1 = node1 + Vector3.up * eyeHeight;
+
+        return !Physics.Linecast(nodeEye1, eye1, VisionBlockingLayers, QueryTriggerInteraction.Ignore)
+            && HasClearLineShortOfTarget(eye1, targetEye);
+    }
+
+    private bool HasClearLineShortOfTarget(Vector3 fromEye, Vector3 targetEye)
+    {
+        Vector3 delta = targetEye - fromEye;
+        float dist = delta.magnitude;
+        if (dist <= 0.85f) return true;
+
+        Vector3 checkEnd = fromEye + (delta / dist) * (dist - 0.75f);
+        return !Physics.Linecast(fromEye, checkEnd, VisionBlockingLayers, QueryTriggerInteraction.Ignore);
+    }
+
+    private static bool TryConsumeSearchBudget()
+    {
+        if (Time.frameCount != lastSearchFrame)
+        {
+            lastSearchFrame = Time.frameCount;
+            searchesThisFrame = 0;
+        }
+
+        if (searchesThisFrame >= MaxCoverSearchesPerFrame) return false;
+        searchesThisFrame++;
+        return true;
     }
 
     private IEnumerator PeekAtTargetRoutine(Dog dog)
@@ -712,22 +1162,28 @@ public class AiCoverMovement : MonoBehaviour
 
             yield return waitBetweenPeeks;
 
+            // Suppression-aware peeking: stay ducked briefly if bullets are hammering our cover
+            float suppressHold = 0f;
+            while (dog.npc.inCover && dog.npc.combatPressure >= 0.58f && suppressHold < 2.2f)
+            {
+                suppressHold += Time.deltaTime;
+                yield return null;
+            }
+
             if (currentCover == null || !dog.npc.inCover || failedToFindCover || !dog.targeting.HasTarget || IsWeaponReloadingOrEmpty(dog)) continue;
 
-            // --- LOW COVER POP-UP PEEK (Completely isolated from High Cover) ---
             if (isCurrentCoverLow)
             {
                 yield return HandleLowCoverPeek(dog);
                 continue;
             }
 
-            // --- HIGH COVER SIDE-STEP PEEK (Original Untouched Math + Working-Node Re-Anchor) ---
+            // --- HIGH COVER SIDE-STEP PEEK ---
             Vector3 TargetPosition = dog.targeting.TargetPosition;
             Vector3 targetEyeLevel = TargetPosition + Vector3.up * 1.5f;
 
             Vector3 node0 = currentCover.GetWorldPoint(0);
             Vector3 node1 = currentCover.GetWorldPoint(1);
-
             Vector3 coverDirection = (node1 - node0).normalized;
 
             Vector3 normal0 = currentCover.GetSplineNormalWorld(0);
@@ -784,15 +1240,12 @@ public class AiCoverMovement : MonoBehaviour
             }
             else
             {
-                // Both nodes failed -> blacklist entire spline
                 blacklistedCovers[currentCover] = TargetPosition;
                 failedToFindCover = true;
-
                 yield return null;
                 continue;
             }
 
-            // Re-anchor safeHidePosition to the valid corner so the AI stays at the good end after peeking
             if (NavMesh.SamplePosition(chosenAnchor, out NavMeshHit anchorHit, 2.0f, dog.agent.areaMask))
             {
                 safeHidePosition = anchorHit.position;
@@ -801,37 +1254,46 @@ public class AiCoverMovement : MonoBehaviour
             if (NavMesh.SamplePosition(finalPeekPosition, out NavMeshHit peekHit, 2.0f, dog.agent.areaMask))
             {
                 isPeeking = true;
+                dog.npc.canMove = true;
+                dog.agent.isStopped = false;
                 dog.npc.SetDestination?.Invoke(peekHit.position);
-                yield return new WaitUntil(() => AgentReachedDestination(dog.agent));
+                yield return WaitUntilArrivedOrTimeout(dog, PeekMoveTimeout);
 
                 fireDirector?.NotifyPeekStarted();
                 Debug.DrawLine(dog.transform.position + Vector3.up * 1.5f, dog.targeting.TargetPosition, Color.red, 2.0f);
 
                 yield return WaitPeekWindow(dog, PeekDuration);
 
-                if (!dog.targeting.TargetInSight && !IsWeaponReloadingOrEmpty(dog))
-                {
-                    failedToFindCover = true;
-                }
-
+                dog.npc.canMove = true;
+                dog.agent.isStopped = false;
                 dog.npc.SetDestination?.Invoke(safeHidePosition);
-                yield return new WaitUntil(() => AgentReachedDestination(dog.agent));
+                yield return WaitUntilArrivedOrTimeout(dog, PeekMoveTimeout);
 
                 isPeeking = false;
                 TryTacticalReloadBehindCover(dog);
-
-                currentPeekCount++;
-                if (currentPeekCount >= MaxPeeksBeforeMoving)
-                {
-                    blacklistedCovers[currentCover] = TargetPosition;
-                    failedToFindCover = true;
-                    currentPeekCount = 0;
-                }
+                EvaluateDryPeek(dog, sawTargetDuringCurrentPeek);
             }
             else
             {
                 yield return null;
             }
+        }
+    }
+
+    private IEnumerator WaitUntilArrivedOrTimeout(Dog dog, float timeout)
+    {
+        yield return null;
+        float elapsed = 0f;
+
+        while (!AgentReachedDestination(dog.agent) && elapsed < timeout)
+        {
+            if (!dog.targeting.HasTarget) yield break;
+
+            dog.npc.canMove = true;
+            if (dog.agent.isStopped) dog.agent.isStopped = false;
+
+            elapsed += Time.deltaTime;
+            yield return null;
         }
     }
 
@@ -865,7 +1327,6 @@ public class AiCoverMovement : MonoBehaviour
             yield break;
         }
 
-        // Stand up and turn toward target before firing
         isRisingToPeek = true;
         dog.npc.isCrouching = false;
         dog.npc.currentAimMode = AimMode.AutoCombat;
@@ -891,29 +1352,47 @@ public class AiCoverMovement : MonoBehaviour
             yield break;
         }
 
-        // Open fire window
         isPeeking = true;
         fireDirector?.NotifyPeekStarted();
         Debug.DrawLine(standingEyePos, targetEyeLevel, Color.yellow, 2.0f);
         yield return WaitPeekWindow(dog, PeekDuration);
 
-        if (!dog.targeting.TargetInSight && !IsWeaponReloadingOrEmpty(dog))
-        {
-            failedToFindCover = true;
-        }
-
-        // Duck back down behind low cover and reload if low on ammo
         isPeeking = false;
         dog.npc.isCrouching = true;
         dog.npc.currentAimMode = AimMode.ForceLower;
         TryTacticalReloadBehindCover(dog);
+        EvaluateDryPeek(dog, sawTargetDuringCurrentPeek);
+    }
 
-        currentPeekCount++;
-        if (currentPeekCount >= MaxPeeksBeforeMoving)
+    private void EvaluateDryPeek(Dog dog, bool sawTarget)
+    {
+        if (sawTarget)
         {
-            blacklistedCovers[currentCover] = targetPosition;
+            consecutiveDryPeeks = 0;
+            return;
+        }
+
+        if (IsWeaponReloadingOrEmpty(dog)) return;
+
+        consecutiveDryPeeks++;
+        if (consecutiveDryPeeks < MaxDryPeeksBeforeLeaving) return;
+
+        consecutiveDryPeeks = 0;
+        if (currentCover != null && dog.targeting.HasTarget)
+        {
+            blacklistedCovers[currentCover] = dog.targeting.TargetPosition;
+        }
+
+        // Roll between leapfrogging to a better angle vs breaking out to flank/rush
+        if (leapfrogsUsed < MaxLeapfrogsPerVisit && Random.value < DryPeekLeapfrogChance)
+        {
+            preferLeapfrogNext = true;
+            preferAdvanceNext = true;
+            forceReevaluateCover = true;
+        }
+        else
+        {
             failedToFindCover = true;
-            currentPeekCount = 0;
         }
     }
 
@@ -941,29 +1420,56 @@ public class AiCoverMovement : MonoBehaviour
 
     private IEnumerator WaitPeekWindow(Dog dog, float duration)
     {
+        sawTargetDuringCurrentPeek = false;
+        float startPressure = dog.npc.combatPressure;
         float timer = 0f;
+
         while (timer < duration)
         {
-            // Cut peek short and duck back into cover immediately if gun runs dry
             if (!dog.npc.inCover || !dog.targeting.HasTarget || IsWeaponReloadingOrEmpty(dog))
             {
                 yield break;
             }
+
+            if (dog.targeting.TargetInSight)
+            {
+                sawTargetDuringCurrentPeek = true;
+            }
+
+            if (timer > 0.45f && (dog.npc.combatPressure - startPressure) >= 0.35f)
+            {
+                yield break;
+            }
+
             timer += Time.deltaTime;
             yield return null;
         }
     }
 
-    // Optional: call this from your NPC health/damage script when hit behind cover
+    // Call from your health/damage script when hit while tucked behind cover
     public void OnTakeDamageInCover()
     {
-        if (myDog != null && myDog.npc.inCover && !isPeeking && !isRisingToPeek)
+        if (myDog == null || !myDog.npc.inCover || isPeeking || isRisingToPeek) return;
+
+        if (currentCover != null && myDog.targeting.HasTarget)
         {
-            if (currentCover != null && myDog.targeting.HasTarget)
-            {
-                blacklistedCovers[currentCover] = myDog.targeting.TargetPosition;
-            }
+            blacklistedCovers[currentCover] = myDog.targeting.TargetPosition;
+        }
+
+        float leapChance = (myDog.npc.combatPressure >= 0.50f || IsWeaponReloadingOrEmpty(myDog))
+            ? CompromisedLeapfrogChanceHighPressure
+            : CompromisedLeapfrogChanceCalm;
+
+        if (leapfrogsUsed < MaxLeapfrogsPerVisit && Random.value < leapChance)
+        {
+            preferLeapfrogNext = true;
+            preferAdvanceNext = false;
             forceReevaluateCover = true;
+        }
+        else
+        {
+            WasCoverCompromised = true;
+            failedToFindCover = true;
         }
     }
 
@@ -976,22 +1482,31 @@ public class AiCoverMovement : MonoBehaviour
 
         Vector3 targetPos = dog.targeting.TargetPosition;
 
-        // 1. Enemy rushed inside minimum safe distance
         if (Vector3.Distance(currentCover.transform.position, targetPos) < MinTargetDistance)
         {
             return true;
         }
 
-        // 2. Enemy moved around to the side or behind our wall
         Vector3 dirToTarget = (targetPos - currentCover.transform.position).normalized;
         float coverAngle = Vector3.Dot(currentCover.transform.forward, dirToTarget);
 
         return coverAngle > FlankBreakSensitivity;
     }
 
-    private bool IsLowCover(CoverSpline spline, bool drawDebug = false)
+    private bool GetIsLowCover(CoverSpline spline, bool drawDebug = false)
     {
-        // Hide() guarantees spline.transform.forward points away from the enemy (safe side)
+        if (spline == null) return false;
+
+        if (!spline.autoDetectHeight)
+        {
+            return spline.heightType == CoverHeight.Low;
+        }
+
+        if (cachedLowCoverMap.TryGetValue(spline, out bool cachedResult))
+        {
+            return cachedResult;
+        }
+
         Vector3 safeSideDir = spline.transform.forward;
         safeSideDir.y = 0f;
         if (safeSideDir.sqrMagnitude < 0.001f) return false;
@@ -999,8 +1514,6 @@ public class AiCoverMovement : MonoBehaviour
 
         Vector3 intoWallDir = -safeSideDir;
         Vector3 midPoint = Vector3.Lerp(spline.GetWorldPoint(0), spline.GetWorldPoint(1), 0.5f);
-
-        // Start 0.4m out on the safe side and probe straight into the obstacle at 1.4m height
         Vector3 rayOrigin = midPoint + (Vector3.up * HighCoverCheckHeight) + (safeSideDir * 0.4f);
 
         bool blockedAtHighHeight = Physics.Raycast(
@@ -1013,11 +1526,12 @@ public class AiCoverMovement : MonoBehaviour
 
         if (drawDebug)
         {
-            // Red = High Cover detected, Green = Low Cover detected
             Debug.DrawRay(rayOrigin, intoWallDir * CoverProbeDistance, blockedAtHighHeight ? Color.red : Color.green, 2.0f);
         }
 
-        return !blockedAtHighHeight;
+        bool isLow = !blockedAtHighHeight;
+        cachedLowCoverMap[spline] = isLow;
+        return isLow;
     }
 
     private Vector3 GetOptimalAnchorPoint(CoverSpline spline, Vector3 targetPos, Vector3 npcPos)
@@ -1030,26 +1544,20 @@ public class AiCoverMovement : MonoBehaviour
 
         Vector3 coverDirection = wallVec / wallLength;
 
-        if (IsLowCover(spline))
+        if (GetIsLowCover(spline))
         {
             float margin = Mathf.Min(0.5f, wallLength * 0.4f);
             float proj = Mathf.Clamp(Vector3.Dot(npcPos - node0, coverDirection), margin, wallLength - margin);
             return node0 + (coverDirection * proj);
         }
 
-        // Original High Cover corner anchor
         float dist0 = Vector3.Distance(node0, targetPos);
         float dist1 = Vector3.Distance(node1, targetPos);
         float insetBuffer = Mathf.Min(0.2f, wallLength * 0.25f);
 
-        if (dist0 < dist1)
-        {
-            return node0 + (coverDirection * insetBuffer);
-        }
-        else
-        {
-            return node1 - (coverDirection * insetBuffer);
-        }
+        return (dist0 < dist1)
+            ? node0 + (coverDirection * insetBuffer)
+            : node1 - (coverDirection * insetBuffer);
     }
 
     private bool AgentReachedDestination(NavMeshAgent agent)

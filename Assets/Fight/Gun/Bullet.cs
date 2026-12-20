@@ -153,7 +153,7 @@ public class Bullet : MonoBehaviour
 
             if (attackerRootObj != null)
             {
-                TeamBlackboard.NotifyDamage(npc.gameObject, attackerRootObj, transform.position);
+                TeamBlackboard.NotifyDamage(npc.gameObject, attackerRootObj, transform.position, isDirectHit: false);
             }
         }
 
@@ -184,6 +184,7 @@ public class Bullet : MonoBehaviour
         {
             Npc hitNpc = collision.collider.GetComponentInParent<Npc>();
             bool friendlyHit = hitNpc != null && IsFriendly(hitNpc);
+            bool wasAlive = hitNpc != null && hitNpc.Alive;
 
             if (shooter != null && !friendlyHit)
             {
@@ -191,19 +192,32 @@ public class Bullet : MonoBehaviour
                 damageable.Damage(damage);
             }
 
-            if (hitNpc != null && hitNpc.Alive && !friendlyHit)
+            if (hitNpc != null && !friendlyHit)
             {
-                // Avoid double-counting if whiz capsule already added pressure on the frame before impact
-                float hitPressure = suppressedNpcs.Contains(hitNpc)
-                    ? directHitPressure * 0.7f
-                    : directHitPressure;
-
-                hitNpc.AddPressure(hitPressure);
-                hitNpc.GetComponent<NpcCombatBodyFeel>()?.TriggerHitFlinch(dir);
-
-                if (attackerRootObj != null)
+                if (wasAlive && !hitNpc.Alive)
                 {
-                    TeamBlackboard.NotifyDamage(hitNpc.gameObject, attackerRootObj, hitPoint);
+                    // Ally just dropped -> stamp fatal-funnel danger zone + alert nearby teammates
+                    TeamIdentifier victimTeam = TeamBlackboard.ResolveTeam(hitNpc.gameObject);
+                    if (victimTeam != null)
+                    {
+                        TeamBlackboard.ReportAllyDeath(victimTeam.team, hitNpc.transform.position, attackerRootObj);
+                    }
+                }
+                else if (hitNpc.Alive)
+                {
+                    // Avoid double-counting if whiz capsule already added pressure on the frame before impact
+                    float hitPressure = suppressedNpcs.Contains(hitNpc)
+                        ? directHitPressure * 0.7f
+                        : directHitPressure;
+
+                    hitNpc.AddPressure(hitPressure);
+                    hitNpc.GetComponent<NpcCombatBodyFeel>()?.TriggerHitFlinch(dir);
+                    hitNpc.GetComponent<AiCoverMovement>()?.OnTakeDamageInCover();
+
+                    if (attackerRootObj != null)
+                    {
+                        TeamBlackboard.NotifyDamage(hitNpc.gameObject, attackerRootObj, hitPoint, isDirectHit: true);
+                    }
                 }
             }
 
@@ -244,7 +258,7 @@ public class Bullet : MonoBehaviour
 
                 if (attackerRootObj != null)
                 {
-                    TeamBlackboard.NotifyDamage(npc.gameObject, attackerRootObj, hitPoint);
+                    TeamBlackboard.NotifyDamage(npc.gameObject, attackerRootObj, hitPoint, isDirectHit: false);
                 }
             }
         }

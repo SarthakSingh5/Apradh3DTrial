@@ -785,7 +785,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 0
+  m_IsActive: 1
 --- !u!4 &69506790
 Transform:
   m_ObjectHideFlags: 0
@@ -56222,10 +56222,36 @@ MonoBehaviour:
   - {fileID: 248234839}
   - {fileID: 922013043}
   - {fileID: 1358709567}
+  - {fileID: 1358709567}
+  - {fileID: 1358709567}
+  - {fileID: 1358709567}
+  - {fileID: 1358709567}
+  - {fileID: 1358709567}
+  - {fileID: 1358709567}
+  - {fileID: 1358709567}
+  - {fileID: 1358709567}
+  - {fileID: 1358709567}
+  - {fileID: 1358709567}
+  - {fileID: 1358709567}
+  - {fileID: 1358709567}
+  - {fileID: 1358709567}
   squadCards:
   - {fileID: 11400000, guid: 1c94231d9e23b2c4db5c7ccc738f25ec, type: 2}
-  - {fileID: 11400000, guid: 747646b9dff854140b83f402c3bb3309, type: 2}
   - {fileID: 11400000, guid: 1c94231d9e23b2c4db5c7ccc738f25ec, type: 2}
+  - {fileID: 11400000, guid: 1c94231d9e23b2c4db5c7ccc738f25ec, type: 2}
+  - {fileID: 11400000, guid: 1c94231d9e23b2c4db5c7ccc738f25ec, type: 2}
+  - {fileID: 11400000, guid: 1c94231d9e23b2c4db5c7ccc738f25ec, type: 2}
+  - {fileID: 11400000, guid: 1c94231d9e23b2c4db5c7ccc738f25ec, type: 2}
+  - {fileID: 11400000, guid: 1c94231d9e23b2c4db5c7ccc738f25ec, type: 2}
+  - {fileID: 11400000, guid: 1c94231d9e23b2c4db5c7ccc738f25ec, type: 2}
+  - {fileID: 11400000, guid: 1c94231d9e23b2c4db5c7ccc738f25ec, type: 2}
+  - {fileID: 11400000, guid: 1c94231d9e23b2c4db5c7ccc738f25ec, type: 2}
+  - {fileID: 11400000, guid: 1c94231d9e23b2c4db5c7ccc738f25ec, type: 2}
+  - {fileID: 11400000, guid: 747646b9dff854140b83f402c3bb3309, type: 2}
+  - {fileID: 11400000, guid: 747646b9dff854140b83f402c3bb3309, type: 2}
+  - {fileID: 11400000, guid: 747646b9dff854140b83f402c3bb3309, type: 2}
+  - {fileID: 11400000, guid: 747646b9dff854140b83f402c3bb3309, type: 2}
+  - {fileID: 11400000, guid: 747646b9dff854140b83f402c3bb3309, type: 2}
 --- !u!4 &1907716885
 Transform:
   m_ObjectHideFlags: 0

@@ -9,7 +9,7 @@ public class Dog : AiController
 {
     public AiStateMachine stateMachine;
     public AiStateId initialState;
-    public AiAgentConfig config;
+    public AiConfig config;
     public Transform playerTransform;
     [HideInInspector] public AiTargetingSystem targeting;
     [HideInInspector] public AiWeaponManager weaponManager;

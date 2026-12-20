@@ -47,10 +47,13 @@ public class AiLookAt : NpcComponent
         }
 
         bool inSight = dog.targeting.TargetInSight;
+        bool suppressing = !inSight && dog.fireDirector != null && dog.fireDirector.IsSuppressing;
 
         npc.SetAim(true);
-        npc.canShoot = inSight;
+        npc.canShoot = inSight || suppressing;
         npc.canTurn = false;
-        npc.LookAt?.Invoke(dog.targeting.TargetPosition + Vector3.up * 1.5f);
+
+        float aimHeight = suppressing ? 1.35f : 1.5f;
+        npc.LookAt?.Invoke(dog.targeting.TargetPosition + Vector3.up * aimHeight);
     }
 }

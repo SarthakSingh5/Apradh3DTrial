@@ -75,6 +75,14 @@ public class AiWideFlankSubState : AiEngageSubState
 
         Vector3 targetChest = targetPos + Vector3.up * 1.25f;
         LayerMask occlusion = dog.sensor != null ? dog.sensor.occlusionLayers : 0;
+        TeamIdentifier myTeam = dog.targeting.MyTeam;
+
+        Shooter shooter = dog.npc.weapon != null ? dog.npc.weapon.shooter : null;
+        float preferredRange = shooter != null ? shooter.GetAiPreferredRange() : 12.0f;
+        float personalSpace = shooter != null ? shooter.GetAiPersonalSpace() : 3.8f;
+
+        float minFlankRadius = Mathf.Max(personalSpace + 1.2f, preferredRange * 0.58f);
+        float maxFlankRadius = Mathf.Clamp(preferredRange * 1.15f, minFlankRadius + 2.5f, 18.0f);
 
         float sideSign = Random.value > 0.5f ? 1f : -1f;
         float bestScore = float.NegativeInfinity;
@@ -83,14 +91,17 @@ public class AiWideFlankSubState : AiEngageSubState
         for (int i = 0; i < 4; i++)
         {
             float angle = Random.Range(75f, 145f) * sideSign;
-            float radius = Random.Range(7.5f, 15f);
+            float radius = Random.Range(minFlankRadius, maxFlankRadius);
             Vector3 dir = Quaternion.Euler(0f, angle, 0f) * targetForward;
             Vector3 rawPoint = targetPos + dir * radius;
 
             if (!NavMesh.SamplePosition(rawPoint, out NavMeshHit hit, 4f, dog.agent.areaMask))
                 continue;
 
-            if (Vector3.Distance(hit.position, targetPos) < 4.5f)
+            if (Vector3.Distance(hit.position, targetPos) < personalSpace + 0.8f)
+                continue;
+
+            if (myTeam != null && TeamBlackboard.IsNearDangerZone(myTeam.team, hit.position))
                 continue;
 
             if (occlusion != 0 && Physics.Linecast(targetChest, hit.position + Vector3.up * 1.25f, occlusion))
@@ -103,7 +114,7 @@ public class AiWideFlankSubState : AiEngageSubState
                 continue;
 
             float pathLength = ComputePathLength(testPath);
-            if (pathLength < 4.5f || pathLength > 30f) continue;
+            if (pathLength < 4.0f || pathLength > 30f) continue;
 
             if (CutsAcrossMuzzle(testPath, targetPos, targetForward)) continue;
 
@@ -113,6 +124,12 @@ public class AiWideFlankSubState : AiEngageSubState
             if (occlusion != 0 && Physics.Linecast(targetChest, midPoint + Vector3.up * 1.25f, occlusion))
             {
                 score += 40f;
+            }
+
+            // Heavily penalize flanking right through a doorway/lane where an ally just died
+            if (myTeam != null && TeamBlackboard.IsNearDangerZone(myTeam.team, midPoint, 4.0f))
+            {
+                score -= 35f;
             }
 
             if (score > bestScore)

@@ -3,8 +3,6 @@ using UnityEngine.AI;
 
 public class AiSkirmishSubState : AiEngageSubState
 {
-    private const float MaxRingDistance = 18f;
-    private const float PersonalSpaceDistance = 3.5f;
     private const float LungeAcceleration = 30f;
     private const float StepBackAcceleration = 18f;
 
@@ -43,11 +41,17 @@ public class AiSkirmishSubState : AiEngageSubState
     {
         float walkSpeed = dog.config != null ? dog.config.walkSpeed : dog.npc.WalkSpeed;
         float dist = dog.targeting.TargetDistance;
-        dog.npc.isPanicking = dist <= 5.5f;
+
+        Shooter shooter = dog.npc.weapon != null ? dog.npc.weapon.shooter : null;
+        float personalSpace = shooter != null ? shooter.GetAiPersonalSpace() : 3.5f;
+        float preferredRange = shooter != null ? shooter.GetAiPreferredRange() : 12.0f;
+        float maxRingDist = shooter != null ? shooter.GetAiMaxRingDistance() : 18.0f;
+
+        dog.npc.isPanicking = dist <= Mathf.Clamp(personalSpace + 1.5f, 4.0f, 6.0f);
 
         if (stepBackCooldown > 0f) stepBackCooldown -= Time.deltaTime;
 
-        if (dist < PersonalSpaceDistance)
+        if (dist < personalSpace)
         {
             if (!isBackingOff)
             {
@@ -57,7 +61,7 @@ public class AiSkirmishSubState : AiEngageSubState
 
                 if (stepBackCooldown <= 0f)
                 {
-                    TryStepBack(dog, walkSpeed);
+                    TryStepBack(dog, walkSpeed, personalSpace);
                     stepBackCooldown = 0.85f;
                 }
             }
@@ -70,7 +74,7 @@ public class AiSkirmishSubState : AiEngageSubState
                 stepElapsed += Time.deltaTime;
             }
         }
-        else if (dist > MaxRingDistance)
+        else if (dist > maxRingDist)
         {
             isRepositioningStep = false;
             isBackingOff = false;
@@ -104,15 +108,14 @@ public class AiSkirmishSubState : AiEngageSubState
 
                 if (moveTimer <= 0f)
                 {
-                    // Close range or pressured -> favor snappy micro-lunges; mid range -> mix macro & micro
                     float macroChance = (dog.npc.isPanicking || dog.npc.combatPressure > 0.3f) ? 0.35f : 0.50f;
                     bool moved = Random.value < macroChance
-                        ? TryMacroStep(dog, walkSpeed)
-                        : TryMicroStep(dog, walkSpeed);
+                        ? TryMacroStep(dog, walkSpeed, personalSpace, preferredRange, maxRingDist)
+                        : TryMicroStep(dog, walkSpeed, personalSpace, preferredRange, maxRingDist);
 
                     if (!moved)
                     {
-                        TryMicroStep(dog, walkSpeed);
+                        TryMicroStep(dog, walkSpeed, personalSpace, preferredRange, maxRingDist);
                     }
 
                     moveTimer = Random.Range(0.55f, 1.45f);
@@ -141,7 +144,6 @@ public class AiSkirmishSubState : AiEngageSubState
         stepElapsed = 0f;
         prefersCrouch = Random.value < 0.35f;
 
-        // Shorter plant-and-fire pause after an explosive lunge
         moveTimer = lastStepWasLunge
             ? Random.Range(0.35f, 0.95f)
             : Random.Range(0.6f, 1.5f);
@@ -153,7 +155,7 @@ public class AiSkirmishSubState : AiEngageSubState
             && dog.agent.remainingDistance <= dog.agent.stoppingDistance + 0.35f;
     }
 
-    private void TryStepBack(Dog dog, float walkSpeed)
+    private void TryStepBack(Dog dog, float walkSpeed, float personalSpace)
     {
         Vector3 targetPos = dog.targeting.TargetPosition;
         Vector3 away = dog.transform.position - targetPos;
@@ -161,29 +163,57 @@ public class AiSkirmishSubState : AiEngageSubState
         if (away.sqrMagnitude < 0.001f) away = -dog.transform.forward;
         away.Normalize();
 
-        Vector3 angledAway = Quaternion.Euler(0f, Random.Range(-30f, 30f), 0f) * away;
-        Vector3 dest = dog.transform.position + angledAway * Random.Range(2.2f, 3.6f);
+        TeamIdentifier myTeam = dog.targeting.MyTeam;
 
-        if (NavMesh.SamplePosition(dest, out NavMeshHit hit, 2.5f, dog.agent.areaMask)
-            && Vector3.Distance(hit.position, targetPos) >= PersonalSpaceDistance)
+        for (int i = 0; i < 2; i++)
         {
+            Vector3 angledAway = Quaternion.Euler(0f, Random.Range(-35f, 35f), 0f) * away;
+            Vector3 dest = dog.transform.position + angledAway * Random.Range(2.2f, 3.6f);
+
+            if (!NavMesh.SamplePosition(dest, out NavMeshHit hit, 2.5f, dog.agent.areaMask))
+                continue;
+
+            if (Vector3.Distance(hit.position, targetPos) < personalSpace)
+                continue;
+
+            if (myTeam != null && TeamBlackboard.IsNearDangerZone(myTeam.team, hit.position))
+                continue;
+
             float backSpeed = Mathf.Min(walkSpeed * 1.05f, walkSpeed + 0.45f);
             StartStep(dog, hit.position, backSpeed, StepBackAcceleration, backingOff: true, isLunge: true);
+            return;
         }
     }
 
-    private bool TryMicroStep(Dog dog, float walkSpeed)
+    private bool TryMicroStep(Dog dog, float walkSpeed, float personalSpace, float preferredRange, float maxRingDist)
     {
         Vector3 targetPos = dog.targeting.TargetPosition;
         Vector3 toTarget = targetPos - dog.transform.position;
         toTarget.y = 0f;
-        if (toTarget.sqrMagnitude < 0.01f) return false;
+        float currentDist = toTarget.magnitude;
+        if (currentDist < 0.1f) return false;
 
-        Vector3 forward = toTarget.normalized;
+        Vector3 forward = toTarget / currentDist;
         Vector3 right = Vector3.Cross(Vector3.up, forward);
         float startSide = Random.value > 0.5f ? 1f : -1f;
         LayerMask occlusion = dog.sensor != null ? dog.sensor.occlusionLayers : 0;
         Vector3 targetChest = targetPos + Vector3.up * 1.25f;
+        TeamIdentifier myTeam = dog.targeting.MyTeam;
+
+        // Bias forward/back drift naturally toward this weapon's sweet-spot range
+        float rangeError = currentDist - preferredRange;
+        float fwdMin = -0.55f;
+        float fwdMax = 0.75f;
+        if (rangeError > 2.5f)
+        {
+            fwdMin = 0.25f;
+            fwdMax = 1.45f;
+        }
+        else if (rangeError < -2.5f)
+        {
+            fwdMin = -1.25f;
+            fwdMax = 0.15f;
+        }
 
         // 65% chance of a quick, jerky street lunge; 35% chance of a steadier GTA sidestep
         bool isQuickLunge = Random.value < 0.65f;
@@ -192,7 +222,7 @@ public class AiSkirmishSubState : AiEngageSubState
         {
             float side = i == 0 ? startSide : -startSide;
             float sideDist = isQuickLunge ? Random.Range(2.2f, 3.4f) : Random.Range(1.7f, 2.8f);
-            float fwdOffset = isQuickLunge ? Random.Range(-0.45f, 0.85f) : Random.Range(-0.7f, 0.7f);
+            float fwdOffset = Random.Range(fwdMin, fwdMax);
 
             Vector3 candidate = dog.transform.position
                 + right * (side * sideDist)
@@ -202,13 +232,15 @@ public class AiSkirmishSubState : AiEngageSubState
                 continue;
 
             float newDist = Vector3.Distance(hit.position, targetPos);
-            if (newDist < PersonalSpaceDistance || newDist > MaxRingDistance)
+            if (newDist < personalSpace || newDist > maxRingDist)
+                continue;
+
+            if (myTeam != null && TeamBlackboard.IsNearDangerZone(myTeam.team, hit.position))
                 continue;
 
             if (occlusion != 0 && Physics.Linecast(targetChest, hit.position + Vector3.up * 1.25f, occlusion))
                 continue;
 
-            // Unlock fast combat-jog lunges (~4.8–5.3 m/s) while staying under AiLookAt's sprint cutoff
             float runSpeed = Mathf.Max(dog.npc.RunSpeed, walkSpeed + 2.0f);
             float maxLungeSpeed = Mathf.Lerp(walkSpeed, runSpeed, 0.72f);
 
@@ -225,7 +257,7 @@ public class AiSkirmishSubState : AiEngageSubState
         return false;
     }
 
-    private bool TryMacroStep(Dog dog, float walkSpeed)
+    private bool TryMacroStep(Dog dog, float walkSpeed, float personalSpace, float preferredRange, float maxRingDist)
     {
         Vector3 targetPos = dog.targeting.TargetPosition;
         Vector3 fromTarget = dog.transform.position - targetPos;
@@ -235,12 +267,16 @@ public class AiSkirmishSubState : AiEngageSubState
 
         LayerMask occlusion = dog.sensor != null ? dog.sensor.occlusionLayers : 0;
         Vector3 targetChest = targetPos + Vector3.up * 1.25f;
+        TeamIdentifier myTeam = dog.targeting.MyTeam;
+
+        float ringMin = Mathf.Max(personalSpace + 1.0f, preferredRange * 0.68f);
+        float ringMax = Mathf.Clamp(preferredRange * 1.22f, ringMin + 2.0f, maxRingDist);
 
         for (int i = 0; i < 3; i++)
         {
             float side = Random.value > 0.5f ? 1f : -1f;
             float orbitAngle = side * Random.Range(30f, 105f);
-            float ringRadius = Random.Range(5.0f, 15.5f);
+            float ringRadius = Random.Range(ringMin, ringMax);
 
             Vector3 dir = Quaternion.Euler(0f, orbitAngle, 0f) * baseDir;
             Vector3 rawPos = targetPos + dir * ringRadius;
@@ -261,7 +297,10 @@ public class AiSkirmishSubState : AiEngageSubState
                 continue;
 
             float newDist = Vector3.Distance(hit.position, targetPos);
-            if (newDist < PersonalSpaceDistance || newDist > MaxRingDistance)
+            if (newDist < personalSpace || newDist > maxRingDist)
+                continue;
+
+            if (myTeam != null && TeamBlackboard.IsNearDangerZone(myTeam.team, hit.position))
                 continue;
 
             if (occlusion != 0 && Physics.Linecast(targetChest, hit.position + Vector3.up * 1.25f, occlusion))
