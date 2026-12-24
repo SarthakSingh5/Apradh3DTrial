@@ -1324,7 +1324,6 @@ Transform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
-  - {fileID: 5718460231806011795}
   - {fileID: 1077861918054306514}
   - {fileID: 2096470928566085142}
   - {fileID: 7322729664627232411}
@@ -1619,6 +1618,14 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   team: 1
+  playerTeam: 0
+  showRuntimeHeadIcon: 1
+  showAllyIcon: 0
+  iconHeightOffset: 2.15
+  iconSize: 0.32
+  enemyIconColor: {r: 0.95, g: 0.14, b: 0.14, a: 0.95}
+  allyIconColor: {r: 0.2, g: 0.72, b: 1, a: 0.85}
+  customIconPrefab: {fileID: 0}
 --- !u!114 &-704709358527753288
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1631,6 +1638,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 4335f2182667f8641be053ad48f730ca, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+  applyCosmetics: 0
   headBone: {fileID: 812484569470223925}
   hairOffset: {x: 0.000367, y: 0.000631, z: -0.000658}
   hairRotation: {x: 289.80908, y: 198.24208, z: 240.11197}
@@ -1962,77 +1970,6 @@ Transform:
   m_Children: []
   m_Father: {fileID: 3327993179736011360}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1 &6740904271042098141
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 5718460231806011795}
-  - component: {fileID: 4885859365951222475}
-  - component: {fileID: 6129635004016111599}
-  m_Layer: 10
-  m_Name: LosCollider
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &5718460231806011795
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 6740904271042098141}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 633544374761671846}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!135 &4885859365951222475
-SphereCollider:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 6740904271042098141}
-  m_Material: {fileID: 0}
-  m_IncludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_ExcludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_LayerOverridePriority: 0
-  m_IsTrigger: 1
-  m_ProvidesContacts: 0
-  m_Enabled: 1
-  serializedVersion: 3
-  m_Radius: 10
-  m_Center: {x: 0, y: 0, z: 0}
---- !u!114 &6129635004016111599
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 6740904271042098141}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 90770c14475359d44a669dabccc42ff8, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  Collider: {fileID: 4885859365951222475}
-  FieldOfView: 360
-  LineOfSightLayers:
-    serializedVersion: 2
-    m_Bits: 1024
 --- !u!1 &7025457158536441264
 GameObject:
   m_ObjectHideFlags: 0
@@ -2282,8 +2219,17 @@ MonoBehaviour:
   distanceWeight: 1
   angleWeight: 1
   ageWeight: 1
+  currentTargetStickiness: 0.25
+  targetLockDuration: 1.6
+  lockBreakScoreMargin: 1.8
+  directHitThreat: 2.2
+  whizThreat: 0.4
+  whizThreatCap: 1
   calloutRadius: 25
   calloutShareInterval: 0.5
+  allyDownRevengeThreat: 2.2
+  maxAttackersPerTarget: 2
+  dogpilePenaltyPerExtraAttacker: 0.65
 --- !u!114 &6232335320425396301
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -2338,20 +2284,29 @@ MonoBehaviour:
   HidableLayers:
     serializedVersion: 2
     m_Bits: 2048
-  LineOfSightChecker: {fileID: 6129635004016111599}
   MinTargetDistance: 5
   HideSensitivity: -0.6
-  Updatefrequency: 5
+  MaxCoverSearchDistance: 12
+  MaxDryPeeksBeforeLeaving: 2
+  VerifyTopCandidatesWithLinecast: 1
+  CompromisedLeapfrogChanceCalm: 0.45
+  CompromisedLeapfrogChanceHighPressure: 0.65
+  DryPeekLeapfrogChance: 0.4
+  PatienceLeapfrogChance: 0.45
+  OffensiveLeapfrogChance: 0.5
+  MaxLeapfrogsPerVisit: 1
+  AllyCoverSpreadRadius: 4
   PeekOffsetDistance: 1
   TimeBetweenPeeks: 3
   PeekDuration: 3
   BlacklistResetDistance: 4
+  MoveToCoverTimeout: 6
+  PeekMoveTimeout: 2.5
   isPeeking: 0
   failedToFindCover: 0
   VisionBlockingLayers:
     serializedVersion: 2
     m_Bits: 1
-  MaxPeeksBeforeMoving: 3
   FlankCheckInterval: 0.4
   FlankBreakSensitivity: -0.2
   HighCoverCheckHeight: 1.4

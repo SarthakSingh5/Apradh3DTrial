@@ -10,7 +10,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 8b9366986302aa948bfe1cf89ad1d0ef, type: 3}
-  m_Name: a
+  m_Name: pistolcard
   m_EditorClassIdentifier: 
   gangsterName: a
   bodyMesh: {fileID: 1378183096213919436, guid: 868acf80b8d96534fab7565691b9a934, type: 3}

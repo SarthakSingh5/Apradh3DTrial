@@ -51,6 +51,8 @@ public class AiEngageTargetState : AiState
             }
         }
 
+        float ambushChance = dog.config != null ? dog.config.ambushChance : 0.30f;
+
         if (!dog.npc.isRelocating)
         {
             if (dog.targeting.TargetInSight)
@@ -86,7 +88,7 @@ public class AiEngageTargetState : AiState
                         bool rollAmbush = !targetRanAway
                             && dist >= 6.0f && dist <= 26f
                             && dog.npc.combatPressure < 0.55f
-                            && Random.value < 0.30f;
+                            && Random.value < ambushChance;
 
                         dog.stateMachine.ChangeState(rollAmbush ? AiStateId.Ambush : AiStateId.Investigate);
                         return;
@@ -102,12 +104,12 @@ public class AiEngageTargetState : AiState
 
         subFSM.Update();
 
-        // Retreat-and-Bait: if PressureBreak just broke LoS around a wall, 32% chance to hold that edge
+        // Retreat-and-Bait: if PressureBreak just broke LoS around a wall, chance to hold that edge
         if (subFSM.PressureBreakJustEnded)
         {
             subFSM.ClearPressureBreakFlag();
 
-            if (!dog.targeting.TargetInSight && Random.value < 0.32f)
+            if (!dog.targeting.TargetInSight && Random.value < ambushChance)
             {
                 dog.stateMachine.ChangeState(AiStateId.Ambush);
                 return;

@@ -8,16 +8,23 @@ public class AiHoldCoverSubState : AiEngageSubState
 
     public void Enter(Dog dog)
     {
+        AiConfig cfg = dog.config;
+        float stayMin = cfg != null ? cfg.coverStayMin : 7.5f;
+        float stayMax = cfg != null ? Mathf.Max(stayMin, cfg.coverStayMax) : 13.0f;
+        float coverCapRatio = cfg != null ? cfg.maxCoverTeamRatio : 0.5f;
+
         stayTimer = 0f;
-        maxStayDuration = Random.Range(7.5f, 13.0f);
+        maxStayDuration = Random.Range(stayMin, stayMax);
         claimedCoverSlot = false;
 
         TeamIdentifier myTeam = dog.targeting != null ? dog.targeting.MyTeam : null;
         if (myTeam != null)
         {
-            if (!TeamBlackboard.TryClaimCoverSlot(myTeam.team, dog.targeting.GetInstanceID(), 0.5f))
+            if (!TeamBlackboard.TryClaimCoverSlot(myTeam.team, dog.targeting.GetInstanceID(), coverCapRatio))
             {
-                dog.coverMovement?.StartCoverCooldown(2.5f, 4.5f);
+                float cdMin = cfg != null ? Mathf.Min(cfg.coverCooldownMin, 2.5f) : 2.5f;
+                float cdMax = cfg != null ? Mathf.Max(cdMin, Mathf.Min(cfg.coverCooldownMax, 4.5f)) : 4.5f;
+                dog.coverMovement?.StartCoverCooldown(cdMin, cdMax);
                 dog.npc.OnTaskComplete?.Invoke();
                 return;
             }
@@ -46,8 +53,11 @@ public class AiHoldCoverSubState : AiEngageSubState
             {
                 if (dog.coverMovement.TryTriggerPatienceLeapfrog(dog))
                 {
+                    AiConfig cfg = dog.config;
+                    float stayMin = (cfg != null ? cfg.coverStayMin : 7.5f) * 0.8f;
+                    float stayMax = Mathf.Max(stayMin, (cfg != null ? cfg.coverStayMax : 13.0f) * 0.8f);
                     stayTimer = 0f;
-                    maxStayDuration = Random.Range(6.0f, 10.5f);
+                    maxStayDuration = Random.Range(stayMin, stayMax);
                 }
                 else
                 {
@@ -62,8 +72,12 @@ public class AiHoldCoverSubState : AiEngageSubState
     {
         if (dog.coverMovement != null)
         {
+            AiConfig cfg = dog.config;
+            float cdMin = cfg != null ? cfg.coverCooldownMin : 5.5f;
+            float cdMax = cfg != null ? Mathf.Max(cdMin, cfg.coverCooldownMax) : 9.5f;
+
             dog.coverMovement.StopHiding(dog);
-            dog.coverMovement.StartCoverCooldown(5.5f, 9.5f);
+            dog.coverMovement.StartCoverCooldown(cdMin, cdMax);
         }
 
         if (claimedCoverSlot && dog.targeting != null && dog.targeting.MyTeam != null)

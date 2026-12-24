@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.AI;
 
 public static class TeamBlackboard
 {
@@ -8,6 +9,16 @@ public static class TeamBlackboard
         public GameObject enemy;
         public Vector3 lastKnownPosition;
         public float lastConfirmedTime;
+    }
+
+    public struct ObjectiveZoneData
+    {
+        public Vector3 center;
+        public Vector3 size;
+        public Quaternion rotation;
+        public Vector3 breachOrigin;
+        public bool isHoldingZone;
+        public bool useInteriorMask;
     }
 
     private struct TimedZone
@@ -31,6 +42,8 @@ public static class TeamBlackboard
     private static readonly Dictionary<Team, TeamData> teams = new Dictionary<Team, TeamData>();
     private static readonly List<AiTargetingSystem> allAgents = new List<AiTargetingSystem>(32);
     private static readonly Dictionary<GameObject, AiTargetingSystem> agentsByRoot = new Dictionary<GameObject, AiTargetingSystem>(32);
+    private static readonly Dictionary<Team, ObjectiveZoneData> objectiveZones = new Dictionary<Team, ObjectiveZoneData>();
+    private static int cachedInteriorAreaIndex = -2;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     private static void ResetStaticData()
@@ -38,7 +51,78 @@ public static class TeamBlackboard
         teams.Clear();
         allAgents.Clear();
         agentsByRoot.Clear();
+        objectiveZones.Clear();
+        cachedInteriorAreaIndex = -2;
     }
+
+    // --- OBJECTIVE ZONES & INTERIOR NAVMESH HELPERS ---
+
+    public static int GetInteriorAreaMask()
+    {
+        if (cachedInteriorAreaIndex == -2)
+        {
+            cachedInteriorAreaIndex = NavMesh.GetAreaFromName("Interior");
+        }
+        return cachedInteriorAreaIndex >= 0 ? (1 << cachedInteriorAreaIndex) : 0;
+    }
+
+    public static bool HasInteriorArea => GetInteriorAreaMask() != 0;
+
+    public static bool TryGetNearestInteriorPoint(Vector3 fromPos, float maxRadius, out Vector3 interiorPos)
+    {
+        int mask = GetInteriorAreaMask();
+        if (mask != 0 && NavMesh.SamplePosition(fromPos, out NavMeshHit hit, maxRadius, mask))
+        {
+            interiorPos = hit.position;
+            return true;
+        }
+
+        interiorPos = fromPos;
+        return false;
+    }
+
+    // Returns ~0m when inside the building; returns horizontal distance to nearest Interior edge when outside
+    public static float GetDistanceOutsideInterior(Vector3 worldPos, float maxCheckRadius = 12f)
+    {
+        int mask = GetInteriorAreaMask();
+        if (mask == 0) return 0f;
+
+        if (!NavMesh.SamplePosition(worldPos, out NavMeshHit hit, maxCheckRadius, mask))
+        {
+            return maxCheckRadius + 1f;
+        }
+
+        Vector3 delta = worldPos - hit.position;
+        delta.y = 0f;
+        return delta.magnitude;
+    }
+
+    public static void SetTeamObjectiveZone(
+        Team team,
+        Vector3 center,
+        Vector3 size,
+        Quaternion rotation,
+        Vector3 breachOrigin,
+        bool isHoldingZone,
+        bool useInteriorMask)
+    {
+        objectiveZones[team] = new ObjectiveZoneData
+        {
+            center = center,
+            size = size,
+            rotation = rotation,
+            breachOrigin = breachOrigin,
+            isHoldingZone = isHoldingZone,
+            useInteriorMask = useInteriorMask
+        };
+    }
+
+    public static bool TryGetTeamObjectiveZone(Team team, out ObjectiveZoneData zone)
+    {
+        return objectiveZones.TryGetValue(team, out zone);
+    }
+
+    // --- AGENT & TEAM RESOLUTION ---
 
     public static GameObject ResolveCharacterRoot(Transform t)
     {

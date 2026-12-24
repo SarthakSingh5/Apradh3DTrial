@@ -330,7 +330,6 @@ using UnityEngine.AI;
 public class AiCoverMovement : MonoBehaviour
 {
     public LayerMask HidableLayers;
-    public EnemyLineOfSightChecker LineOfSightChecker;
 
     [Range(1, 10)]
     public float MinTargetDistance = 5f;
@@ -343,7 +342,7 @@ public class AiCoverMovement : MonoBehaviour
     public float MaxCoverSearchDistance = 12f;
     public int MaxDryPeeksBeforeLeaving = 2;
 
-    [Header("Utility Scoring & Tactical Leapfrog")]
+    [Header("Utility Scoring & Fallback Leapfrog Defaults (Overridden by AiConfig)")]
     [Tooltip("Verifies only the #1/#2 pure-math winners with cheap Linecasts before sprinting (only when target is in sight).")]
     public bool VerifyTopCandidatesWithLinecast = true;
     [Range(0f, 1f)] public float CompromisedLeapfrogChanceCalm = 0.45f;
@@ -379,7 +378,7 @@ public class AiCoverMovement : MonoBehaviour
 
     private Dictionary<CoverSpline, Vector3> blacklistedCovers = new Dictionary<CoverSpline, Vector3>();
 
-    // Shared static caches across all NPCs (zero repeated height raycasts + frame-budgeted searches)
+    // Shared static caches across all NPCs (avoids repeated height raycasts + frame-budgeted searches)
     private static readonly Dictionary<CoverSpline, bool> cachedLowCoverMap = new Dictionary<CoverSpline, bool>(128);
     private static int lastSearchFrame = -1;
     private static int searchesThisFrame = 0;
@@ -424,9 +423,30 @@ public class AiCoverMovement : MonoBehaviour
 
     public bool IsOnCoverCooldown => Time.time < coverCooldownUntil;
 
+    private int GetMaxLeapfrogs(Dog dog) =>
+        (dog != null && dog.config != null) ? dog.config.maxLeapfrogsPerVisit : MaxLeapfrogsPerVisit;
+
+    private float GetCompromisedLeapfrogChance(Dog dog, bool highPressure)
+    {
+        if (dog != null && dog.config != null)
+        {
+            return highPressure ? dog.config.compromisedLeapfrogPressured : dog.config.compromisedLeapfrogCalm;
+        }
+        return highPressure ? CompromisedLeapfrogChanceHighPressure : CompromisedLeapfrogChanceCalm;
+    }
+
+    private float GetDryPeekLeapfrogChance(Dog dog) =>
+        (dog != null && dog.config != null) ? dog.config.dryPeekLeapfrogChance : DryPeekLeapfrogChance;
+
+    private float GetPatienceLeapfrogChance(Dog dog) =>
+        (dog != null && dog.config != null) ? dog.config.patienceLeapfrogChance : PatienceLeapfrogChance;
+
+    private float GetOffensiveLeapfrogChance(Dog dog) =>
+        (dog != null && dog.config != null) ? dog.config.offensiveLeapfrogChance : OffensiveLeapfrogChance;
+
     public void StartCoverCooldown(float minSeconds = 5.5f, float maxSeconds = 9.5f)
     {
-        coverCooldownUntil = Time.time + Random.Range(minSeconds, maxSeconds);
+        coverCooldownUntil = Time.time + Random.Range(minSeconds, Mathf.Max(minSeconds, maxSeconds));
     }
 
     public void StartHiding(Dog dog)
@@ -484,12 +504,12 @@ public class AiCoverMovement : MonoBehaviour
     // Called by AiHoldCoverSubState when the cover stay timer expires: rolls leapfrog vs open breakout
     public bool TryTriggerPatienceLeapfrog(Dog dog)
     {
-        if (currentCover == null || isPeeking || isRisingToPeek || leapfrogsUsed >= MaxLeapfrogsPerVisit)
+        if (currentCover == null || isPeeking || isRisingToPeek || leapfrogsUsed >= GetMaxLeapfrogs(dog))
         {
             return false;
         }
 
-        if (Random.value >= PatienceLeapfrogChance)
+        if (Random.value >= GetPatienceLeapfrogChance(dog))
         {
             return false;
         }
@@ -501,7 +521,7 @@ public class AiCoverMovement : MonoBehaviour
 
         consecutiveDryPeeks = 0;
         preferLeapfrogNext = true;
-        preferAdvanceNext = Random.value < 0.55f;
+        preferAdvanceNext = Random.value < GetOffensiveLeapfrogChance(dog);
         forceReevaluateCover = true;
         return true;
     }
@@ -515,19 +535,12 @@ public class AiCoverMovement : MonoBehaviour
         currentCover = null;
     }
 
-    private float GetSearchRadius()
-    {
-        return LineOfSightChecker != null && LineOfSightChecker.Collider != null
-            ? Mathf.Min(LineOfSightChecker.Collider.radius, MaxCoverSearchDistance)
-            : MaxCoverSearchDistance;
-    }
-
     public bool HasAnyCover(Vector3 TargetPosition, GameObject requester = null)
     {
         GameObject ownerObj = requester != null ? requester : (myDog != null ? myDog.gameObject : gameObject);
         TeamIdentifier myTeam = myDog != null && myDog.targeting != null ? myDog.targeting.MyTeam : null;
 
-        int hits = Physics.OverlapSphereNonAlloc(transform.position, GetSearchRadius(), Colliders, HidableLayers);
+        int hits = Physics.OverlapSphereNonAlloc(transform.position, MaxCoverSearchDistance, Colliders, HidableLayers);
         float minTargetDistSqr = MinTargetDistance * MinTargetDistance;
         float resetDistSqr = BlacklistResetDistance * BlacklistResetDistance;
 
@@ -625,7 +638,7 @@ public class AiCoverMovement : MonoBehaviour
             float walkSpeed = dog.config != null ? dog.config.walkSpeed : dog.npc.WalkSpeed;
             float runSpeed = dog.config != null ? dog.config.runSpeed : dog.npc.RunSpeed;
 
-            int hits = Physics.OverlapSphereNonAlloc(npcPos, GetSearchRadius(), Colliders, HidableLayers);
+            int hits = Physics.OverlapSphereNonAlloc(npcPos, MaxCoverSearchDistance, Colliders, HidableLayers);
 
             // Pass 1 (Zero-GC): Collect occupied ally cover positions for squad spread scoring
             int occupiedCount = 0;
@@ -904,7 +917,7 @@ public class AiCoverMovement : MonoBehaviour
                 continue;
             }
 
-            // Lightweight monitor loop while safely in cover (zero OverlapSphere while safe!)
+            // Lightweight monitor loop while safely in cover (no OverlapSphere while safe)
             float timeInCurrentCover = 0f;
             float nextOffensiveCheckTime = Time.time + Random.Range(2.4f, 3.8f);
 
@@ -920,11 +933,10 @@ public class AiCoverMovement : MonoBehaviour
                     forceReevaluateCover = false;
                     blacklistedCovers[currentCover] = dog.targeting.TargetPosition;
 
-                    float leapChance = (dog.npc.combatPressure >= 0.50f || IsWeaponReloadingOrEmpty(dog))
-                        ? CompromisedLeapfrogChanceHighPressure
-                        : CompromisedLeapfrogChanceCalm;
+                    bool highPressure = dog.npc.combatPressure >= 0.50f || IsWeaponReloadingOrEmpty(dog);
+                    float leapChance = GetCompromisedLeapfrogChance(dog, highPressure);
 
-                    if (leapfrogsUsed < MaxLeapfrogsPerVisit && Random.value < leapChance)
+                    if (leapfrogsUsed < GetMaxLeapfrogs(dog) && Random.value < leapChance)
                     {
                         preferLeapfrogNext = true;
                         preferAdvanceNext = false;
@@ -945,10 +957,12 @@ public class AiCoverMovement : MonoBehaviour
                 }
 
                 // 3. Offensive forward leapfrog (Target backed out of weapon range OR ally pinning them)
-                if (!isPeeking
+                float offensiveChance = GetOffensiveLeapfrogChance(dog);
+                if (offensiveChance > 0.01f
+                    && !isPeeking
                     && !isRisingToPeek
                     && !IsWeaponReloadingOrEmpty(dog)
-                    && leapfrogsUsed < MaxLeapfrogsPerVisit
+                    && leapfrogsUsed < GetMaxLeapfrogs(dog)
                     && timeInCurrentCover >= 2.2f
                     && Time.time >= nextOffensiveCheckTime
                     && dog.targeting.HasTarget)
@@ -964,7 +978,7 @@ public class AiCoverMovement : MonoBehaviour
                         && distNow > (MinTargetDistance + 3.5f)
                         && TeamBlackboard.IsPositionBeingPinned(dog.targeting.MyTeam.team, targetPosNow, dog.targeting.GetInstanceID());
 
-                    if ((targetBackedOutOfRange || allyPinningTarget) && Random.value < OffensiveLeapfrogChance)
+                    if ((targetBackedOutOfRange || allyPinningTarget) && Random.value < offensiveChance)
                     {
                         blacklistedCovers[currentCover] = targetPosNow;
                         preferLeapfrogNext = true;
@@ -1078,13 +1092,12 @@ public class AiCoverMovement : MonoBehaviour
     {
         if (dog != null && dog.npc.weapon != null && dog.npc.weapon.shooter != null)
         {
-            Shooter s = dog.npc.weapon.shooter;
-            return s.GetAiPreferredRange();
+            return dog.npc.weapon.shooter.GetAiPreferredRange();
         }
         return 12f;
     }
 
-    // Cheap Top-2 Linecast pre-check (stops 0.75m short of target so it never false-hits target's own collider)
+    // Cheap Top-2 Linecast pre-check (stops 0.75m short of target so it avoids false-hitting target's own collider)
     private bool HasQuickLineOfFire(CoverSpline spline, Vector3 anchorPos, Vector3 targetPos)
     {
         float eyeHeight = (LowCoverStandingEyeHeight > 0.1f) ? LowCoverStandingEyeHeight : 1.5f;
@@ -1384,10 +1397,10 @@ public class AiCoverMovement : MonoBehaviour
         }
 
         // Roll between leapfrogging to a better angle vs breaking out to flank/rush
-        if (leapfrogsUsed < MaxLeapfrogsPerVisit && Random.value < DryPeekLeapfrogChance)
+        if (leapfrogsUsed < GetMaxLeapfrogs(dog) && Random.value < GetDryPeekLeapfrogChance(dog))
         {
             preferLeapfrogNext = true;
-            preferAdvanceNext = true;
+            preferAdvanceNext = Random.value < GetOffensiveLeapfrogChance(dog);
             forceReevaluateCover = true;
         }
         else
@@ -1456,11 +1469,10 @@ public class AiCoverMovement : MonoBehaviour
             blacklistedCovers[currentCover] = myDog.targeting.TargetPosition;
         }
 
-        float leapChance = (myDog.npc.combatPressure >= 0.50f || IsWeaponReloadingOrEmpty(myDog))
-            ? CompromisedLeapfrogChanceHighPressure
-            : CompromisedLeapfrogChanceCalm;
+        bool highPressure = myDog.npc.combatPressure >= 0.50f || IsWeaponReloadingOrEmpty(myDog);
+        float leapChance = GetCompromisedLeapfrogChance(myDog, highPressure);
 
-        if (leapfrogsUsed < MaxLeapfrogsPerVisit && Random.value < leapChance)
+        if (leapfrogsUsed < GetMaxLeapfrogs(myDog) && Random.value < leapChance)
         {
             preferLeapfrogNext = true;
             preferAdvanceNext = false;

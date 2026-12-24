@@ -1,0 +1,47 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4f9c19a854609b14eaa197a6aba99a80, type: 3}
+  m_Name: Profile_ClosedAttacker
+  m_EditorClassIdentifier: 
+  maxTime: 1
+  maxDistance: 1
+  dieForce: 10
+  maxSightDistance: 25
+  findWeaponSpeed: 5
+  findTargetSpeed: 5
+  walkSpeed: 3.5
+  runSpeed: 7
+  attackSpeed: 3
+  attackStoppingDistance: 5
+  attackCloseRange: 7
+  maxCoverTeamRatio: 0.3
+  calmCoverChance: 0.12
+  pressureCoverChance: 0.4
+  reloadCoverChance: 0.75
+  coverStayMin: 4.5
+  coverStayMax: 7.5
+  coverCooldownMin: 7
+  coverCooldownMax: 11
+  compromisedLeapfrogCalm: 0.35
+  compromisedLeapfrogPressured: 0.5
+  dryPeekLeapfrogChance: 0.35
+  patienceLeapfrogChance: 0.4
+  offensiveLeapfrogChance: 0.7
+  maxLeapfrogsPerVisit: 2
+  skirmishWeight: 0.3
+  wideFlankWeight: 0.38
+  rushWeight: 0.26
+  pressureBreakWeight: 0.06
+  suppressChance: 0.45
+  ambushChance: 0.1
+  aggressiveSprintInvestigateChance: 0.8
+  combatJogInvestigateChance: 0.15

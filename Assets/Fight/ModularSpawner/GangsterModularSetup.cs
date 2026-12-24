@@ -1,17 +1,72 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 public class GangsterModularSetup : MonoBehaviour
 {
+    [Header("Testing Toggle (Enable Later When Card Cosmetics Are Final)")]
+    [Tooltip("Keep OFF while testing combat & spawning so only weapons are equipped.")]
+    public bool applyCosmetics = false;
+
     [Header("Mount Points")]
     public Transform headBone;
-    public Vector3 hairOffset; 
+    public Vector3 hairOffset;
     public Vector3 hairRotation;
     public Transform weaponBone; // Right hand IK target/bone
 
     [Header("Base Rig Reference")]
     public SkinnedMeshRenderer baseBodyMesh; // Used for BOTH bone stitching and face overlays
 
+    private Dictionary<string, Transform> cachedBoneMap;
+    private GameObject equippedWeaponInstance;
+
     public void ApplyCard(GangsterCard card)
+    {
+        if (card == null) return;
+
+        // Always equip the weapon from the card
+        if (card.weaponPrefab != null)
+        {
+            EquipWeapon(card.weaponPrefab);
+        }
+
+        // Deferred until faction faces/clothes/hair pipeline is finalized
+        if (applyCosmetics)
+        {
+            ApplyCosmetics(card);
+        }
+    }
+
+    private void EquipWeapon(GameObject weaponPrefab)
+    {
+        if (weaponPrefab == null || weaponBone == null) return;
+
+        Npc npcLogic = GetComponent<Npc>();
+
+        // Cleanly detach any existing weapon on the prefab before attaching the card's weapon
+        if (npcLogic != null && npcLogic.weapon != null)
+        {
+            GameObject oldWeaponObj = npcLogic.weapon.gameObject;
+            npcLogic.weapon.SetNpc(null);
+            npcLogic.weapon = null;
+            if (oldWeaponObj != null) Destroy(oldWeaponObj);
+        }
+        else if (equippedWeaponInstance != null)
+        {
+            Destroy(equippedWeaponInstance);
+        }
+
+        // Preserves the weapon prefab's exact saved local position, rotation, and scale
+        equippedWeaponInstance = Instantiate(weaponPrefab, weaponBone, false);
+
+        Weapon weaponComponent = equippedWeaponInstance.GetComponentInChildren<Weapon>(true);
+        if (weaponComponent != null && npcLogic != null)
+        {
+            weaponComponent.SetNpc(npcLogic);
+            npcLogic.weapon = weaponComponent;
+        }
+    }
+
+    private void ApplyCosmetics(GangsterCard card)
     {
         // 1. Swap Base Body Mesh
         if (card.bodyMesh != null && baseBodyMesh != null)
@@ -19,45 +74,29 @@ public class GangsterModularSetup : MonoBehaviour
             baseBodyMesh.sharedMesh = card.bodyMesh;
         }
 
-        // 2. Attach Hair
-        if (card.hairPrefab != null)
+        // 2. Attach Hair (uses sharedMaterial to preserve mobile GPU batching)
+        if (card.hairPrefab != null && headBone != null)
         {
             GameObject hair = Instantiate(card.hairPrefab, headBone);
-            
-            hair.transform.localPosition = hairOffset; 
+            hair.transform.localPosition = hairOffset;
             hair.transform.localEulerAngles = hairRotation;
-            hair.transform.localScale = Vector3.one; 
+            hair.transform.localScale = Vector3.one;
 
             if (card.hairMaterial != null)
             {
                 Renderer hairRenderer = hair.GetComponentInChildren<Renderer>();
                 if (hairRenderer != null)
                 {
-                    hairRenderer.material = card.hairMaterial;
+                    hairRenderer.sharedMaterial = card.hairMaterial;
                 }
-            }
-        } 
-
-        // 3. Attach Weapon
-        if (card.weaponPrefab != null)
-        {
-            GameObject gun = Instantiate(card.weaponPrefab, weaponBone, false);
-
-            Weapon weaponComponent = gun.GetComponent<Weapon>();
-            Npc npcLogic = GetComponent<Npc>();
-
-            if (weaponComponent != null && npcLogic != null)
-            {
-                weaponComponent.SetNpc(npcLogic);
-                npcLogic.weapon = weaponComponent; 
             }
         }
 
-        // 4. Attach Clothing (Using the new reusable helper method)
+        // 3. Attach Clothing
         if (card.upperClothingPrefab != null) StitchClothing(card.upperClothingPrefab);
         if (card.lowerClothingPrefab != null) StitchClothing(card.lowerClothingPrefab);
 
-        // 5. Apply Face/Skin directly to the baseBodyMesh
+        // 4. Apply Face/Skin overlays via MaterialPropertyBlock
         if (baseBodyMesh != null)
         {
             MaterialPropertyBlock propBlock = new MaterialPropertyBlock();
@@ -73,30 +112,34 @@ public class GangsterModularSetup : MonoBehaviour
         }
     }
 
-    // --- HELPER METHODS ---
-
-    // NEW: Reusable bone-stitching method for ANY piece of clothing
     private void StitchClothing(GameObject clothingPrefab)
     {
+        if (baseBodyMesh == null || baseBodyMesh.rootBone == null) return;
+
+        EnsureBoneMapBuilt();
+
         GameObject clothes = Instantiate(clothingPrefab, transform);
         SkinnedMeshRenderer clothRenderer = clothes.GetComponentInChildren<SkinnedMeshRenderer>();
 
-        if (clothRenderer != null && baseBodyMesh != null)
+        if (clothRenderer != null)
         {
-            Transform[] mappedBones = new Transform[clothRenderer.bones.Length];
-            
-            for (int i = 0; i < clothRenderer.bones.Length; i++)
+            Transform[] sourceBones = clothRenderer.bones;
+            Transform[] mappedBones = new Transform[sourceBones.Length];
+
+            for (int i = 0; i < sourceBones.Length; i++)
             {
-                mappedBones[i] = FindBone(baseBodyMesh.rootBone.parent, clothRenderer.bones[i].name);
+                if (sourceBones[i] != null && cachedBoneMap.TryGetValue(sourceBones[i].name, out Transform match))
+                {
+                    mappedBones[i] = match;
+                }
             }
 
             clothRenderer.bones = mappedBones;
             clothRenderer.rootBone = baseBodyMesh.rootBone;
 
-            // Delete the duplicate skeleton
             foreach (Transform child in clothes.transform)
             {
-                if (child.gameObject != clothRenderer.gameObject) 
+                if (child.gameObject != clothRenderer.gameObject)
                 {
                     Destroy(child.gameObject);
                 }
@@ -104,15 +147,25 @@ public class GangsterModularSetup : MonoBehaviour
         }
     }
 
-    private Transform FindBone(Transform root, string boneName)
+    private void EnsureBoneMapBuilt()
     {
-        if (root.name == boneName) return root;
+        if (cachedBoneMap != null) return;
 
-        foreach (Transform child in root)
+        cachedBoneMap = new Dictionary<string, Transform>(64);
+        Transform rigRoot = baseBodyMesh.rootBone.parent != null ? baseBodyMesh.rootBone.parent : baseBodyMesh.rootBone;
+        CacheBonesRecursive(rigRoot);
+    }
+
+    private void CacheBonesRecursive(Transform current)
+    {
+        if (!cachedBoneMap.ContainsKey(current.name))
         {
-            Transform found = FindBone(child, boneName);
-            if (found != null) return found;
+            cachedBoneMap.Add(current.name, current);
         }
-        return null;
+
+        for (int i = 0; i < current.childCount; i++)
+        {
+            CacheBonesRecursive(current.GetChild(i));
+        }
     }
 }

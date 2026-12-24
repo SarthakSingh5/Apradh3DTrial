@@ -102,6 +102,11 @@ public class AiEngageSubStateMachine
 
         nextCoverCheckTime = Time.time + Random.Range(0.8f, 1.4f);
 
+        AiConfig cfg = dog.config;
+        float reloadChance = cfg != null ? cfg.reloadCoverChance : 0.85f;
+        float pressureChance = cfg != null ? cfg.pressureCoverChance : 0.50f;
+        float calmChance = cfg != null ? cfg.calmCoverChance : 0.18f;
+
         bool reloadingOrLow = IsReloadingOrLowAmmo();
         bool heavyPressure = dog.npc.combatPressure >= 0.55f;
 
@@ -111,15 +116,15 @@ public class AiEngageSubStateMachine
         bool wantsCover = false;
         if (reloadingOrLow)
         {
-            wantsCover = Random.value < 0.85f;
+            wantsCover = Random.value < reloadChance;
         }
         else if (heavyPressure)
         {
-            wantsCover = Random.value < 0.50f;
+            wantsCover = Random.value < pressureChance;
         }
         else if (!emergencyOnly && dog.targeting.TargetDistance >= calmCoverMinDist)
         {
-            wantsCover = Random.value < 0.18f;
+            wantsCover = Random.value < calmChance;
         }
 
         if (!wantsCover) return false;
@@ -158,7 +163,12 @@ public class AiEngageSubStateMachine
         bool allyPinning = myTeam != null
             && TeamBlackboard.IsPositionBeingPinned(myTeam.team, dog.targeting.TargetPosition, dog.targeting.GetInstanceID());
 
-        float flushChance = allyPinning ? 0.82f : 0.45f;
+        // High-ambush defender profiles favor holding their room instead of charging out
+        AiConfig cfg = dog.config;
+        bool defensiveProfile = cfg != null && cfg.ambushChance >= 0.55f;
+        float baseFlush = defensiveProfile ? 0.25f : 0.45f;
+        float flushChance = allyPinning ? (defensiveProfile ? 0.60f : 0.82f) : baseFlush;
+
         if (Random.value < flushChance)
         {
             StartFlush();
@@ -174,11 +184,12 @@ public class AiEngageSubStateMachine
         float rushTriggerMax = shooter != null ? shooter.GetAiRushTriggerMaxDistance() : 10.5f;
         float rushStopDist = shooter != null ? shooter.GetAiRushStopDistance() : 4.5f;
         bool isCqbWeapon = shooter != null && shooter.GetAiPreferredRange() <= 9.5f;
+        bool profileAllowsRush = dog.config == null || dog.config.rushWeight > 0.02f;
 
         float dist = dog.targeting.TargetDistance;
         float rushChance = isCqbWeapon ? 0.68f : 0.48f;
 
-        if (dist > rushStopDist + 1.0f && dist <= rushTriggerMax && Random.value < rushChance)
+        if (profileAllowsRush && dist > rushStopDist + 1.0f && dist <= rushTriggerMax && Random.value < rushChance)
         {
             ChangeState(AiEngageSubStateId.AggressiveRush);
         }
@@ -205,8 +216,11 @@ public class AiEngageSubStateMachine
         float preferredRange = shooter != null ? shooter.GetAiPreferredRange() : 12.0f;
         bool isCqbWeapon = preferredRange <= 9.5f;
 
+        AiConfig cfg = dog.config;
+        bool profileAllowsRush = cfg == null || cfg.rushWeight > 0.02f;
+
         float targetDist = dog.targeting.TargetDistance;
-        bool canRush = targetDist > (rushStopDist + 1.0f) && targetDist <= rushTriggerMax;
+        bool canRush = profileAllowsRush && targetDist > (rushStopDist + 1.0f) && targetDist <= rushTriggerMax;
 
         if (currentId == AiEngageSubStateId.HoldCover)
         {
@@ -243,15 +257,29 @@ public class AiEngageSubStateMachine
             return AiEngageSubStateId.Skirmish;
         }
 
-        // Standard Skirmish rotation (CQB weapons rush more often; longer rifles lean Skirmish/Flank)
-        float roll = Random.value;
-        float skirmishCut = isCqbWeapon ? 0.36f : 0.46f;
-        float flankCut = isCqbWeapon ? 0.64f : 0.78f;
-        float rushCut = isCqbWeapon ? 0.92f : 0.90f;
+        // Profile-weighted open maneuver roll (CQB weapons lean harder into rushing)
+        float wSkirmish = cfg != null ? cfg.skirmishWeight : 0.45f;
+        float wFlank = cfg != null ? cfg.wideFlankWeight : 0.31f;
+        float wRush = cfg != null ? cfg.rushWeight : 0.14f;
+        float wBreak = cfg != null ? cfg.pressureBreakWeight : 0.10f;
 
-        if (roll < skirmishCut) return AiEngageSubStateId.Skirmish;
-        if (roll < flankCut) return AiEngageSubStateId.WideFlank;
-        if (roll < rushCut && canRush) return AiEngageSubStateId.AggressiveRush;
+        if (isCqbWeapon)
+        {
+            wSkirmish *= 0.85f;
+            wRush *= 1.45f;
+        }
+
+        if (!canRush) wRush = 0f;
+
+        float total = wSkirmish + wFlank + wRush + wBreak;
+        if (total <= 0.0001f) return AiEngageSubStateId.Skirmish;
+
+        float roll = Random.value * total;
+        if (roll < wSkirmish) return AiEngageSubStateId.Skirmish;
+        roll -= wSkirmish;
+        if (roll < wFlank) return AiEngageSubStateId.WideFlank;
+        roll -= wFlank;
+        if (roll < wRush) return AiEngageSubStateId.AggressiveRush;
 
         return AiEngageSubStateId.PressureBreak;
     }

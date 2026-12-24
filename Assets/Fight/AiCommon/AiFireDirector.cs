@@ -20,7 +20,7 @@ public class AiFireDirector : MonoBehaviour
     public bool IsSuppressing => combatEngaged && CurrentIntent == AiFireIntent.SuppressLKP;
     public bool TargetSprintedAway { get; private set; }
 
-    // Last-seen target speed tracking (strictly while TargetInSight == true, zero wallhacks)
+    // Last-seen target speed tracking (strictly while TargetInSight == true, no wallhacks)
     private Vector3 lastSeenTargetPos;
     private bool hasLastSeenPos;
     private float smoothedTargetSpeed;
@@ -179,8 +179,9 @@ public class AiFireDirector : MonoBehaviour
         int agentId = dog.targeting.GetInstanceID();
 
         // If a teammate is already covering/reloading nearby, bias strongly toward suppressing
+        float baseSuppress = dog.config != null ? dog.config.suppressChance : 0.55f;
         bool buddyNeedsCover = myTeam != null && TeamBlackboard.HasCoverRequestNear(myTeam.team, dog.targeting.TargetPosition);
-        float suppressChance = buddyNeedsCover ? 0.85f : 0.55f;
+        float suppressChance = buddyNeedsCover ? Mathf.Max(baseSuppress, 0.85f) : baseSuppress;
 
         if (Random.value > suppressChance)
         {

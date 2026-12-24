@@ -1,0 +1,47 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4f9c19a854609b14eaa197a6aba99a80, type: 3}
+  m_Name: Profile_OpenStreet
+  m_EditorClassIdentifier: 
+  maxTime: 1
+  maxDistance: 1
+  dieForce: 10
+  maxSightDistance: 25
+  findWeaponSpeed: 5
+  findTargetSpeed: 5
+  walkSpeed: 3.5
+  runSpeed: 7
+  attackSpeed: 3
+  attackStoppingDistance: 5
+  attackCloseRange: 7
+  maxCoverTeamRatio: 0.45
+  calmCoverChance: 0.18
+  pressureCoverChance: 0.5
+  reloadCoverChance: 0.85
+  coverStayMin: 7.5
+  coverStayMax: 13
+  coverCooldownMin: 5.5
+  coverCooldownMax: 9.5
+  compromisedLeapfrogCalm: 0.45
+  compromisedLeapfrogPressured: 0.65
+  dryPeekLeapfrogChance: 0.4
+  patienceLeapfrogChance: 0.45
+  offensiveLeapfrogChance: 0.5
+  maxLeapfrogsPerVisit: 1
+  skirmishWeight: 0.45
+  wideFlankWeight: 0.31
+  rushWeight: 0.14
+  pressureBreakWeight: 0.1
+  suppressChance: 0.55
+  ambushChance: 0.3
+  aggressiveSprintInvestigateChance: 0.6
+  combatJogInvestigateChance: 0.25
