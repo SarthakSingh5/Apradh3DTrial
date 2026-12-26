@@ -215,6 +215,45 @@ namespace Apradh.Campaign
             return true;
         }
 
+        public void ExportSnapshot(out List<FactionState> outStates, out int outHiredCounter)
+        {
+            outHiredCounter = _hiredCounter;
+            outStates = new List<FactionState>(factionStates.Count);
+            for (int i = 0; i < factionStates.Count; i++)
+            {
+                FactionState src = factionStates[i];
+                if (src == null) continue;
+                FactionState dst = new FactionState
+                {
+                    faction = src.faction,
+                    cash = src.cash,
+                    generals = new List<CampaignGeneral>(src.generals)
+                };
+                outStates.Add(dst);
+            }
+        }
+
+        public void RestoreSnapshot(List<FactionState> savedStates, int savedHiredCounter)
+        {
+            _hiredCounter = savedHiredCounter;
+            if (savedStates != null)
+            {
+                factionStates.Clear();
+                for (int i = 0; i < savedStates.Count; i++)
+                {
+                    FactionState src = savedStates[i];
+                    if (src == null) continue;
+                    factionStates.Add(new FactionState
+                    {
+                        faction = src.faction,
+                        cash = src.cash,
+                        generals = new List<CampaignGeneral>(src.generals)
+                    });
+                }
+            }
+            OnRosterChanged?.Invoke();
+        }
+
         private FactionState FindState(CampaignFactionData faction)
         {
             if (faction == null)

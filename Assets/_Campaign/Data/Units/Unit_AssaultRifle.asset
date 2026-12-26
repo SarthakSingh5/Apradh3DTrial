@@ -12,10 +12,11 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: a9fbbd263546be74987879cab07c2ec6, type: 3}
   m_Name: Unit_AssaultRifle
   m_EditorClassIdentifier: 
-  unitId: assault_rifle
-  unitName: Assault Rifle
-  shortTag: AR
-  recruitCost: 360
-  combatPower: 34
-  movementPointsPerTurn: 22
+  unitId: ak47
+  unitName: AK-47
+  shortTag: AK
+  recruitCost: 320
+  combatPower: 28
+  movementPointsPerTurn: 23
   cardColor: {r: 0.7, g: 0.24, b: 0.28, a: 1}
+  battleCard: {fileID: 11400000, guid: b4910d0ddcc5d3b4dab1f85d5bd0229f, type: 2}

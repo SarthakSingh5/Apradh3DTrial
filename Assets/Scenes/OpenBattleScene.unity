@@ -461,6 +461,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: BattleCore
       objectReference: {fileID: 0}
+    - target: {fileID: 8038353435244420328, guid: 1584ec262c7cb0947a77461bce402672, type: 3}
+      propertyPath: campaignSceneName
+      value: CampaignRegionalMap
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []

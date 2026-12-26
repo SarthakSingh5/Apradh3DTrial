@@ -623,10 +623,10 @@ namespace Apradh.Campaign.Editor
         {
             return new[]
             {
-                LoadUnitAsset($"{UnitsFolder}/Unit_Handgun.asset", "handgun", "Handgun", "HG", 120, 10, 26f, new Color(0.28f, 0.48f, 0.36f, 1f)),
-                LoadUnitAsset($"{UnitsFolder}/Unit_Shotgun.asset", "shotgun", "Shotgun", "SG", 200, 18, 24f, new Color(0.72f, 0.44f, 0.22f, 1f)),
-                LoadUnitAsset($"{UnitsFolder}/Unit_SMG.asset", "smg", "SMG", "SMG", 260, 24, 25f, new Color(0.26f, 0.44f, 0.66f, 1f)),
-                LoadUnitAsset($"{UnitsFolder}/Unit_AssaultRifle.asset", "assault_rifle", "Assault Rifle", "AR", 360, 34, 22f, new Color(0.70f, 0.24f, 0.28f, 1f))
+                LoadUnitAsset($"{UnitsFolder}/Unit_Handgun.asset", "pistol", "Pistol", "PT", 120, 10, 26f, new Color(0.28f, 0.48f, 0.36f, 1f)),
+                LoadUnitAsset($"{UnitsFolder}/Unit_SMG.asset", "skorpion", "Skorpion", "SK", 220, 18, 25f, new Color(0.26f, 0.44f, 0.66f, 1f)),
+                LoadUnitAsset($"{UnitsFolder}/Unit_AssaultRifle.asset", "ak47", "AK-47", "AK", 320, 28, 23f, new Color(0.70f, 0.24f, 0.28f, 1f)),
+                LoadUnitAsset($"{UnitsFolder}/Unit_Shotgun.asset", "m4", "M4", "M4", 380, 34, 22f, new Color(0.72f, 0.44f, 0.22f, 1f))
             };
         }
 

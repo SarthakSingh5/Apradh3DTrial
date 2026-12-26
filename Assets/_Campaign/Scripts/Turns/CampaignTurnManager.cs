@@ -118,6 +118,24 @@ namespace Apradh.Campaign
             }
         }
 
+        public void RestoreTurnNumber(int turn)
+        {
+            CurrentTurn = Mathf.Max(1, turn);
+            OnTurnStarted?.Invoke(CurrentTurn);
+        }
+
+        public void AdvanceTurnAfterRestoredBattle()
+        {
+            CurrentTurn++;
+            if (factionRoster != null)
+            {
+                factionRoster.CollectTurnIncome();
+            }
+            RefreshAllUnitsAndSquadsForNewTurn();
+            IsProcessingTurn = false;
+            OnTurnStarted?.Invoke(CurrentTurn);
+        }
+
         private void OnValidate()
         {
             startingTurn = Mathf.Max(1, startingTurn);

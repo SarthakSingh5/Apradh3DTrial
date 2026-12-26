@@ -20,6 +20,8 @@ namespace Apradh.Campaign
         [SerializeField] private TMP_Text cancelButtonText;
 
         private GameObject _balanceBarRoot;
+        private Button _fightBattleButton;
+        private TMP_Text _fightBattleButtonText;
         private TMP_Text _leftPowerText;
         private TMP_Text _centerOddsText;
         private TMP_Text _rightPowerText;
@@ -266,6 +268,18 @@ namespace Apradh.Campaign
                 cancelButtonText.text = cancelLabel;
             }
 
+            EnsureFightBattleButton();
+            if (_fightBattleButton != null)
+            {
+                bool needsWar = raidController != null && raidController.NeedsWarDeclaration;
+                bool showFight = !needsWar && raidController != null && raidController.CanFightInBattleScene;
+                _fightBattleButton.gameObject.SetActive(showFight);
+                if (_fightBattleButtonText != null)
+                {
+                    _fightBattleButtonText.text = "Fight Battle";
+                }
+            }
+
             if (panelRoot != null)
             {
                 panelRoot.SetActive(true);
@@ -319,6 +333,11 @@ namespace Apradh.Campaign
             if (cancelButton != null)
             {
                 cancelButton.gameObject.SetActive(false);
+            }
+
+            if (_fightBattleButton != null)
+            {
+                _fightBattleButton.gameObject.SetActive(false);
             }
 
             if (panelRoot != null)
@@ -568,7 +587,7 @@ namespace Apradh.Campaign
 
             CampaignDiplomacyStanding standing = diplomacy.GetStanding(attackerFaction, defenderFaction);
             title = $"Declare War on {defenderFaction.FactionName}?";
-            confirmLabel = isWalkIn ? "Declare War & Capture" : "Declare War & Fight";
+            confirmLabel = "Declare War";
 
             if (standing >= CampaignDiplomacyStanding.NonAggression)
             {
@@ -581,6 +600,39 @@ namespace Apradh.Campaign
         private static Color GetFactionColor(CampaignFactionData faction, Color fallback)
         {
             return faction != null ? faction.FactionColor : fallback;
+        }
+
+        private void EnsureFightBattleButton()
+        {
+            if (_fightBattleButton != null || captureButton == null)
+            {
+                return;
+            }
+
+            GameObject clone = Instantiate(captureButton.gameObject, captureButton.transform.parent);
+            clone.name = "FightBattleButton";
+            _fightBattleButton = clone.GetComponent<Button>();
+            _fightBattleButtonText = clone.GetComponentInChildren<TMP_Text>(true);
+
+            Image bg = clone.GetComponent<Image>();
+            if (bg != null)
+            {
+                bg.color = new Color(0.18f, 0.56f, 0.30f, 1f);
+            }
+
+            if (_fightBattleButton != null)
+            {
+                _fightBattleButton.onClick.RemoveAllListeners();
+                _fightBattleButton.onClick.AddListener(() =>
+                {
+                    if (raidController != null)
+                    {
+                        raidController.FightBattle();
+                    }
+                });
+            }
+
+            clone.transform.SetSiblingIndex(captureButton.transform.GetSiblingIndex());
         }
     }
 }

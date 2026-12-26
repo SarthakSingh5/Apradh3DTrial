@@ -21,6 +21,9 @@ namespace Apradh.Campaign
         [Header("Card Visuals")]
         [SerializeField] private Color cardColor = new Color(0.28f, 0.36f, 0.46f, 1f);
 
+        [Header("Battle Scene Link")]
+        [SerializeField] private GangsterCard battleCard;
+
         public string UnitId => unitId;
         public string UnitName => unitName;
         public string ShortTag => shortTag;
@@ -28,6 +31,7 @@ namespace Apradh.Campaign
         public int CombatPower => combatPower;
         public float MovementPointsPerTurn => movementPointsPerTurn;
         public Color CardColor => cardColor;
+        public GangsterCard BattleCard => battleCard;
 
         private void OnValidate()
         {

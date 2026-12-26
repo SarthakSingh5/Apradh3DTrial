@@ -22,8 +22,14 @@ namespace Apradh.Campaign
 
         [SerializeField] private CampaignBaseSelector selector;
         [SerializeField] private CampaignBaseRecruitmentController recruitmentController;
+        [SerializeField] private CampaignFactionRoster factionRoster;
         [SerializeField] private CampaignDiplomacyManager diplomacyManager;
         [SerializeField] private CampaignTurnManager turnManager;
+
+        [Header("Battle Scene AI Profiles (Optional Auto-Loaded in Editor)")]
+        [SerializeField] private AiConfig closedAttackerAi;
+        [SerializeField] private AiConfig closedDefenderAi;
+        [SerializeField] private AiConfig openStreetAi;
 
         private CampaignGangSquad _pendingAttacker;
         private CampaignSquadMovement _pendingMovement;
@@ -57,6 +63,11 @@ namespace Apradh.Campaign
                 recruitmentController = FindFirstObjectByType<CampaignBaseRecruitmentController>();
             }
 
+            if (factionRoster == null)
+            {
+                factionRoster = FindFirstObjectByType<CampaignFactionRoster>();
+            }
+
             if (turnManager == null)
             {
                 turnManager = FindFirstObjectByType<CampaignTurnManager>();
@@ -66,6 +77,22 @@ namespace Apradh.Campaign
             {
                 diplomacyManager = CampaignDiplomacyManager.EnsureInstance();
             }
+        }
+
+        private System.Collections.IEnumerator Start()
+        {
+            if (!CampaignBattleBridge.HasPendingReturn)
+            {
+                yield break;
+            }
+
+            yield return null;
+            CampaignBattleBridge.TryRestoreAndResolve(
+                this,
+                turnManager,
+                factionRoster,
+                diplomacyManager,
+                recruitmentController);
         }
 
         private void OnDisable()
@@ -234,7 +261,134 @@ namespace Apradh.Campaign
                 return;
             }
 
+            if (NeedsWarDeclaration)
+            {
+                ConfirmDeclareWarAndRefresh();
+                return;
+            }
+
             AutoResolve();
+        }
+
+        public bool NeedsWarDeclaration
+        {
+            get
+            {
+                if (!_isPromptOpen || IsShowingResult || IsAIDefenseMode || ActiveAttacker == null)
+                {
+                    return false;
+                }
+
+                CampaignFactionData attackerFaction = ActiveAttacker.OwnerFaction;
+                CampaignFactionData defenderFaction = ActiveTargetBase != null
+                    ? ActiveTargetBase.OwnerFaction
+                    : (ActiveTargetSquad != null ? ActiveTargetSquad.OwnerFaction : null);
+
+                if (attackerFaction == null || defenderFaction == null || attackerFaction == defenderFaction)
+                {
+                    return false;
+                }
+
+                if (diplomacyManager == null) diplomacyManager = CampaignDiplomacyManager.EnsureInstance();
+                return diplomacyManager != null && !diplomacyManager.AreAtWar(attackerFaction, defenderFaction);
+            }
+        }
+
+        public void ConfirmDeclareWarAndRefresh()
+        {
+            if (!NeedsWarDeclaration)
+            {
+                return;
+            }
+
+            CampaignFactionData attackerFaction = ActiveAttacker.OwnerFaction;
+            CampaignFactionData defenderFaction = ActiveTargetBase != null
+                ? ActiveTargetBase.OwnerFaction
+                : (ActiveTargetSquad != null ? ActiveTargetSquad.OwnerFaction : null);
+
+            if (diplomacyManager == null) diplomacyManager = CampaignDiplomacyManager.EnsureInstance();
+            if (diplomacyManager != null && attackerFaction != null && defenderFaction != null)
+            {
+                int currentTurn = turnManager != null ? turnManager.CurrentTurn : 1;
+                diplomacyManager.DeclareWar(attackerFaction, defenderFaction, currentTurn);
+            }
+
+            if (ActiveTargetBase != null)
+            {
+                OnRaidPromptOpened?.Invoke(ActiveAttacker, ActiveTargetBase);
+            }
+            else if (ActiveTargetSquad != null)
+            {
+                OnSquadClashPromptOpened?.Invoke(ActiveAttacker, ActiveTargetSquad);
+            }
+        }
+
+        public bool CanFightInBattleScene
+        {
+            get
+            {
+                if (!_isPromptOpen || IsShowingResult || ActiveAttacker == null)
+                {
+                    return false;
+                }
+
+                CampaignUnitRoster defenderRoster = ActiveTargetBase != null
+                    ? ActiveTargetBase.Garrison
+                    : (ActiveTargetSquad != null ? ActiveTargetSquad.UnitRoster : null);
+
+                return ActiveAttacker.UnitRoster.TotalUnitCount > 0 &&
+                       defenderRoster != null &&
+                       defenderRoster.TotalUnitCount > 0;
+            }
+        }
+
+        public void FightBattle()
+        {
+            if (!CanFightInBattleScene)
+            {
+                AutoResolve();
+                return;
+            }
+
+            CampaignFactionData attackerFaction = ActiveAttacker.OwnerFaction;
+            CampaignFactionData defenderFaction = ActiveTargetBase != null
+                ? ActiveTargetBase.OwnerFaction
+                : (ActiveTargetSquad != null ? ActiveTargetSquad.OwnerFaction : null);
+
+            if (!IsAIDefenseMode && attackerFaction != null && defenderFaction != null && attackerFaction != defenderFaction)
+            {
+                if (diplomacyManager == null) diplomacyManager = CampaignDiplomacyManager.EnsureInstance();
+                if (diplomacyManager != null && !diplomacyManager.AreAtWar(attackerFaction, defenderFaction))
+                {
+                    int currentTurn = turnManager != null ? turnManager.CurrentTurn : 1;
+                    diplomacyManager.DeclareWar(attackerFaction, defenderFaction, currentTurn);
+                }
+            }
+
+            if (!CampaignBattleBridge.LaunchBattle(
+                ActiveAttacker,
+                ActiveTargetBase,
+                ActiveTargetSquad,
+                IsAIDefenseMode,
+                turnManager,
+                factionRoster,
+                diplomacyManager,
+                closedAttackerAi,
+                closedDefenderAi,
+                openStreetAi))
+            {
+                AutoResolve();
+            }
+        }
+
+        public void NotifyExternalBattleResolved(CampaignBattleResult result, bool playerWon, string attackerLabel, string defenderLabel)
+        {
+            _isPromptOpen = true;
+            IsShowingResult = true;
+            ActiveAttacker = null;
+            ActiveTargetBase = null;
+            ActiveTargetSquad = null;
+            OnBattleResolved?.Invoke(result, playerWon, attackerLabel, defenderLabel);
         }
 
         public void AutoResolve()

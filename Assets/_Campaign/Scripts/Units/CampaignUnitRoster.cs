@@ -438,6 +438,65 @@ namespace Apradh.Campaign
             return sb.Length > 0 ? sb.ToString() : "No Units";
         }
 
+        public List<CampaignRosterUnit> CloneUnits()
+        {
+            List<CampaignRosterUnit> copy = new List<CampaignRosterUnit>(units.Count);
+            for (int i = 0; i < units.Count; i++)
+            {
+                CampaignRosterUnit u = units[i];
+                if (u == null) continue;
+                copy.Add(new CampaignRosterUnit
+                {
+                    instanceId = u.instanceId,
+                    unitType = u.unitType,
+                    isGeneral = u.isGeneral,
+                    generalId = u.generalId,
+                    generalName = u.generalName,
+                    isFamilyMember = u.isFamilyMember,
+                    generalPowerBonus = u.generalPowerBonus,
+                    generalMaxMovement = u.generalMaxMovement,
+                    remainingMovement = u.remainingMovement
+                });
+            }
+            return copy;
+        }
+
+        public void RestoreUnits(List<CampaignRosterUnit> source)
+        {
+            units.Clear();
+            if (source == null) return;
+            for (int i = 0; i < source.Count; i++)
+            {
+                CampaignRosterUnit u = source[i];
+                if (u == null) continue;
+                units.Add(new CampaignRosterUnit
+                {
+                    instanceId = u.instanceId,
+                    unitType = u.unitType,
+                    isGeneral = u.isGeneral,
+                    generalId = u.generalId,
+                    generalName = u.generalName,
+                    isFamilyMember = u.isFamilyMember,
+                    generalPowerBonus = u.generalPowerBonus,
+                    generalMaxMovement = u.generalMaxMovement,
+                    remainingMovement = u.remainingMovement
+                });
+            }
+            EnsureInstanceIds();
+        }
+
+        public void RemoveUnitByInstanceId(string id)
+        {
+            if (string.IsNullOrEmpty(id)) return;
+            for (int i = units.Count - 1; i >= 0; i--)
+            {
+                if (units[i] != null && units[i].instanceId == id)
+                {
+                    units.RemoveAt(i);
+                }
+            }
+        }
+
         private static bool ContainsId(IReadOnlyCollection<string> ids, string targetId)
         {
             if (string.IsNullOrEmpty(targetId))

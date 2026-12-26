@@ -12,10 +12,11 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: a9fbbd263546be74987879cab07c2ec6, type: 3}
   m_Name: Unit_Handgun
   m_EditorClassIdentifier: 
-  unitId: handgun
-  unitName: Handgun
-  shortTag: HG
+  unitId: pistol
+  unitName: Pistol
+  shortTag: PT
   recruitCost: 120
   combatPower: 10
   movementPointsPerTurn: 26
   cardColor: {r: 0.28, g: 0.48, b: 0.36, a: 1}
+  battleCard: {fileID: 11400000, guid: 1c94231d9e23b2c4db5c7ccc738f25ec, type: 2}

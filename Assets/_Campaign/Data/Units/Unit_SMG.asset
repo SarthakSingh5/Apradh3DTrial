@@ -12,10 +12,11 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: a9fbbd263546be74987879cab07c2ec6, type: 3}
   m_Name: Unit_SMG
   m_EditorClassIdentifier: 
-  unitId: smg
-  unitName: SMG
-  shortTag: SMG
-  recruitCost: 260
-  combatPower: 24
+  unitId: skorpion
+  unitName: Skorpion
+  shortTag: SK
+  recruitCost: 220
+  combatPower: 18
   movementPointsPerTurn: 25
   cardColor: {r: 0.26, g: 0.44, b: 0.66, a: 1}
+  battleCard: {fileID: 11400000, guid: 81ecdd3fdcb104c4f8a90af98df0d6ff, type: 2}

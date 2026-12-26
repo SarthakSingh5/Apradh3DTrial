@@ -1898,6 +1898,89 @@ namespace Apradh.Campaign
                 list.Add(new CampaignRelationFactor { Reason = reason, Delta = delta });
             }
         }
+
+        public class DiplomacySnapshot
+        {
+            public readonly Dictionary<string, PairSnapshot> Pairs = new Dictionary<string, PairSnapshot>();
+            public readonly Dictionary<CampaignFactionData, (int aggro, int rel)> Metrics = new Dictionary<CampaignFactionData, (int, int)>();
+            public readonly List<CampaignDiplomacyEventEntry> EventLog = new List<CampaignDiplomacyEventEntry>();
+        }
+
+        public struct PairSnapshot
+        {
+            public CampaignFactionData FactionA;
+            public CampaignFactionData FactionB;
+            public CampaignDiplomacyStanding Standing;
+            public int StandingChangedTurn;
+            public int ActionModifier;
+            public bool HadPreviousWar;
+            public int BetrayalCount;
+        }
+
+        public DiplomacySnapshot ExportSnapshot()
+        {
+            EnsureInitialized();
+            DiplomacySnapshot snap = new DiplomacySnapshot();
+            foreach (KeyValuePair<string, PairRecord> kv in _pairs)
+            {
+                if (kv.Value == null) continue;
+                snap.Pairs[kv.Key] = new PairSnapshot
+                {
+                    FactionA = kv.Value.FactionA,
+                    FactionB = kv.Value.FactionB,
+                    Standing = kv.Value.Standing,
+                    StandingChangedTurn = kv.Value.StandingChangedTurn,
+                    ActionModifier = kv.Value.ActionModifier,
+                    HadPreviousWar = kv.Value.HadPreviousWar,
+                    BetrayalCount = kv.Value.BetrayalCount
+                };
+            }
+
+            foreach (KeyValuePair<CampaignFactionData, FactionMetrics> kv in _factionMetrics)
+            {
+                if (kv.Key == null || kv.Value == null) continue;
+                snap.Metrics[kv.Key] = (kv.Value.Aggressiveness, kv.Value.Reliability);
+            }
+
+            snap.EventLog.AddRange(_eventLog);
+            return snap;
+        }
+
+        public void RestoreSnapshot(DiplomacySnapshot snap)
+        {
+            if (snap == null) return;
+            EnsureInitialized();
+            _pairs.Clear();
+            foreach (KeyValuePair<string, PairSnapshot> kv in snap.Pairs)
+            {
+                _pairs[kv.Key] = new PairRecord
+                {
+                    FactionA = kv.Value.FactionA,
+                    FactionB = kv.Value.FactionB,
+                    Standing = kv.Value.Standing,
+                    StandingChangedTurn = kv.Value.StandingChangedTurn,
+                    ActionModifier = kv.Value.ActionModifier,
+                    HadPreviousWar = kv.Value.HadPreviousWar,
+                    BetrayalCount = kv.Value.BetrayalCount
+                };
+            }
+
+            _factionMetrics.Clear();
+            foreach (KeyValuePair<CampaignFactionData, (int aggro, int rel)> kv in snap.Metrics)
+            {
+                if (kv.Key == null) continue;
+                _factionMetrics[kv.Key] = new FactionMetrics
+                {
+                    Aggressiveness = kv.Value.aggro,
+                    Reliability = kv.Value.rel
+                };
+            }
+
+            _eventLog.Clear();
+            _eventLog.AddRange(snap.EventLog);
+            _initialized = true;
+            OnDiplomacyChanged?.Invoke();
+        }
     }
 }
 

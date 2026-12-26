@@ -19,6 +19,9 @@ namespace Apradh.Campaign
         private readonly List<CampaignRosterUnit> _extractedBuffer = new List<CampaignRosterUnit>();
         private int _spawnCounter;
 
+        public CampaignGangSquad SquadPrefab => squadPrefab;
+        public Transform SquadsContainer => squadsContainer;
+
         public event Action OnRecruitmentChanged;
 
         private void Awake()

@@ -148,4 +148,8 @@ COMPLETED FEATURES
 
 PLANNED NEXT FEATURES (DISCUSSED, NOT YET BUILT)
 -----------------------------------------------
-- Next: Heat/Fear/Honor & Syndicate Council Politics, Regional Base Fronts & Rackets, Battle Scene Bridge, Mobile Touch Optimization.
+- Completed Battle Bridge (2026-12-26):
+  * Aligned campaign units to the 4 modular battle gun cards (Pistol, Skorpion, AK-47, M4) in Data/Units/ (removed unused DesiShooters, HeavyEnforcers, LathiGoons) and added BattleCard link on CampaignUnitTypeData.cs.
+  * Added Scripts/Combat/CampaignBattleBridge.cs + snapshot/restore support in CampaignTurnManager.cs, CampaignFactionRoster.cs, CampaignDiplomacyManager.cs, CampaignUnitRoster.cs, CampaignGangSquad.cs & CampaignBaseRecruitmentController.cs.
+  * Wired Fight Battle into CampaignBaseRaidController.cs & CampaignBaseRaidPanelUI.cs: Base Attacks launch NgoScene (BattleType.ClosedRaid) and Field Clashes launch OpenBattleScene (BattleType.OpenStreet) via BattleSession.PendingBattle, then restore campaign state and apply exact BattleSession.LastResult casualties/capture on return.
+- Next: Heat/Legal Politics (CM Race) & Gang Politics, Tactical Fog of War, Regional Base Fronts & Rackets, Mobile Touch Optimization.

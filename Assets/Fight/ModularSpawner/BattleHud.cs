@@ -17,7 +17,7 @@ public class BattleHud : MonoBehaviour
     [SerializeField] private GameObject crosshairObject;
 
     [Header("Campaign Return (Filled Once Campaign Scene Is In Build Profiles)")]
-    [Tooltip("Exact scene name of your Campaign Map. Leave empty while testing standalone maps.")]
+    [Tooltip("Exact scene name of your Campaign Map.")]
     public string campaignSceneName = "";
 
     [Header("Spectate Camera Settings")]
@@ -52,7 +52,6 @@ public class BattleHud : MonoBehaviour
     private GameObject endPanel;
     private Text endTitleText;
     private Text endStatsText;
-    private Button returnCampaignButton;
 
     // Spectate State
     private bool isSpectating;
@@ -189,12 +188,6 @@ public class BattleHud : MonoBehaviour
                 $"Mode: {result.battleType}\n" +
                 $"Allies: {allySurvived} Survived  |  {allyLost} Lost\n" +
                 $"Enemies: {enemySurvived} Remaining  |  {enemyLost} Eliminated";
-        }
-
-        if (returnCampaignButton != null)
-        {
-            bool hasCampaignScene = !string.IsNullOrEmpty(campaignSceneName);
-            returnCampaignButton.gameObject.SetActive(hasCampaignScene);
         }
 
         SetPopupState(showTakeover: false, showEnd: true);
@@ -382,12 +375,6 @@ public class BattleHud : MonoBehaviour
         StartSpectating();
     }
 
-    private void OnClickReplay()
-    {
-        Time.timeScale = 1f;
-        SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
-    }
-
     private void OnClickReturnToCampaign()
     {
         Time.timeScale = 1f;
@@ -398,7 +385,7 @@ public class BattleHud : MonoBehaviour
         }
         else
         {
-            Debug.Log("[BattleHud] campaignSceneName is empty. Assign your Campaign scene name once added to Build Profiles.");
+            Debug.LogWarning("[BattleHud] campaignSceneName is empty. Assign your Campaign scene name on the BattleCore prefab.");
         }
     }
 
@@ -579,10 +566,10 @@ public class BattleHud : MonoBehaviour
 
         takeoverPanel.SetActive(false);
 
-        // 5. Center Victory / Defeat Panel
+        // 5. Center Victory / Defeat Panel (Single Campaign Return Exit)
         RectTransform endRect = CreatePanel("EndBattlePopup", transform,
             new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-            Vector2.zero, new Vector2(460f, 290f), new Color(0.06f, 0.06f, 0.08f, 0.94f));
+            Vector2.zero, new Vector2(460f, 245f), new Color(0.06f, 0.06f, 0.08f, 0.94f));
         endPanel = endRect.gameObject;
 
         endTitleText = CreateText("EndTitle", endRect, "VICTORY", 36, TextAnchor.MiddleCenter, Color.white);
@@ -591,13 +578,10 @@ public class BattleHud : MonoBehaviour
 
         endStatsText = CreateText("EndStats", endRect, "", 17, TextAnchor.MiddleCenter, new Color(0.92f, 0.92f, 0.92f, 1f));
         PlaceRect(endStatsText.rectTransform, new Vector2(0f, 0.5f), new Vector2(1f, 0.5f), new Vector2(0.5f, 0.5f),
-            new Vector2(0f, 16f), new Vector2(-32f, 92f));
+            new Vector2(0f, 6f), new Vector2(-32f, 86f));
 
-        CreateButton("ReplayBtn", endRect, "REPLAY BATTLE",
-            new Vector2(0f, -58f), new Vector2(240f, 42f), new Color(0.22f, 0.50f, 0.85f, 1f), OnClickReplay);
-
-        returnCampaignButton = CreateButton("CampaignBtn", endRect, "RETURN TO CAMPAIGN",
-            new Vector2(0f, -110f), new Vector2(240f, 42f), new Color(0.18f, 0.65f, 0.32f, 1f), OnClickReturnToCampaign);
+        CreateButton("CampaignBtn", endRect, "RETURN TO CAMPAIGN",
+            new Vector2(0f, -76f), new Vector2(260f, 44f), new Color(0.18f, 0.65f, 0.32f, 1f), OnClickReturnToCampaign);
 
         endPanel.SetActive(false);
     }

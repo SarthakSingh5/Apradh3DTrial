@@ -144,6 +144,12 @@ namespace Apradh.Campaign
             }
         }
 
+        public void SetRemainingMovementRange(float range)
+        {
+            remainingMovementRange = Mathf.Clamp(range, 0f, maxMovementRange);
+            OnSquadChanged?.Invoke();
+        }
+
         private void OnValidate()
         {
             defaultFallbackMovement = Mathf.Max(1f, defaultFallbackMovement);
