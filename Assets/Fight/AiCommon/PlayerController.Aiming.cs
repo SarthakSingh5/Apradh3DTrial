@@ -82,6 +82,8 @@ public partial class PlayerController
 
 		float t = CameraAimSmoothness * Time.deltaTime;
 
+		if (CameraFollow == null) return;
+
 		if (Mathf.Abs(CameraFollow.CameraDistance - targetCamDistance) <= 0.05f)
 		{
 			CameraFollow.ShoulderOffset = targetShoulderOffset;

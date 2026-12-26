@@ -54440,33 +54440,9 @@ PrefabInstance:
       propertyPath: CameraTarget
       value: 
       objectReference: {fileID: 438310799}
-    - target: {fileID: 2245622767981270595, guid: b6f480d074d18e24095958ba41eb3609, type: 3}
-      propertyPath: m_Acceleration
-      value: 12
-      objectReference: {fileID: 0}
-    - target: {fileID: 3174037510294598156, guid: b6f480d074d18e24095958ba41eb3609, type: 3}
-      propertyPath: springDamping
-      value: 6.5
-      objectReference: {fileID: 0}
-    - target: {fileID: 3174037510294598156, guid: b6f480d074d18e24095958ba41eb3609, type: 3}
-      propertyPath: springStiffness
-      value: 48
-      objectReference: {fileID: 0}
-    - target: {fileID: 3174037510294598156, guid: b6f480d074d18e24095958ba41eb3609, type: 3}
-      propertyPath: stepPlantImpulse
-      value: 4.8
-      objectReference: {fileID: 0}
-    - target: {fileID: 3174037510294598156, guid: b6f480d074d18e24095958ba41eb3609, type: 3}
-      propertyPath: shotBounceImpulse
-      value: 4.5
-      objectReference: {fileID: 0}
-    - target: {fileID: 3174037510294598156, guid: b6f480d074d18e24095958ba41eb3609, type: 3}
-      propertyPath: weightShiftImpulse
-      value: 5.5
-      objectReference: {fileID: 0}
-    - target: {fileID: 3174037510294598156, guid: b6f480d074d18e24095958ba41eb3609, type: 3}
-      propertyPath: maxCombatDriftAmount
-      value: 0.24
+    - target: {fileID: 1685300785080683522, guid: b6f480d074d18e24095958ba41eb3609, type: 3}
+      propertyPath: maxPoints
+      value: 100000
       objectReference: {fileID: 0}
     - target: {fileID: 3737948317755165361, guid: b6f480d074d18e24095958ba41eb3609, type: 3}
       propertyPath: m_Name
@@ -54515,22 +54491,6 @@ PrefabInstance:
     - target: {fileID: 4516886251895667438, guid: b6f480d074d18e24095958ba41eb3609, type: 3}
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 5877109974488695110, guid: b6f480d074d18e24095958ba41eb3609, type: 3}
-      propertyPath: shotChestKick
-      value: 10
-      objectReference: {fileID: 0}
-    - target: {fileID: 5877109974488695110, guid: b6f480d074d18e24095958ba41eb3609, type: 3}
-      propertyPath: shotShoulderKick
-      value: 14
-      objectReference: {fileID: 0}
-    - target: {fileID: 5877109974488695110, guid: b6f480d074d18e24095958ba41eb3609, type: 3}
-      propertyPath: maxAimSidestepLean
-      value: 9
-      objectReference: {fileID: 0}
-    - target: {fileID: 5877109974488695110, guid: b6f480d074d18e24095958ba41eb3609, type: 3}
-      propertyPath: maxBreathShoulderLift
-      value: 10
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -57019,7 +56979,7 @@ MonoBehaviour:
     m_Bits: 2048
   closedDefenderCoverRatio: 0.65
   teamAlphaTest:
-    unitCount: 0
+    unitCount: 4
     aiProfile: {fileID: 11400000, guid: 8e0c18c48240bab4993b89a7c6d7fdce, type: 2}
     cardPool:
     - {fileID: 11400000, guid: 1c94231d9e23b2c4db5c7ccc738f25ec, type: 2}
