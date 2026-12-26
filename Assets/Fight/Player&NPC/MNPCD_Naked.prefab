@@ -1983,7 +1983,6 @@ GameObject:
   - component: {fileID: 2263593656414925272}
   - component: {fileID: 2409333069558003143}
   - component: {fileID: 869751793688683598}
-  - component: {fileID: 3277612511323248211}
   - component: {fileID: 3101666492343592134}
   - component: {fileID: 86909594361688939}
   - component: {fileID: 4238860983069351699}
@@ -2082,7 +2081,7 @@ MonoBehaviour:
   - m_Rig: {fileID: 3298171826385713432}
     m_Active: 1
   - m_Rig: {fileID: 951837269564064546}
-    m_Active: 0
+    m_Active: 1
   - m_Rig: {fileID: 7808814280688345689}
     m_Active: 1
   m_Effectors: []
@@ -2121,21 +2120,6 @@ MonoBehaviour:
   pressureThresholdForCover: 0.8
   isTurnDrivenByLook: 0
   isRelocating: 0
---- !u!114 &3277612511323248211
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 5411689139204240953}
-  m_Enabled: 0
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 49b5fc9e12a8dec438670a3be194812e, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  velocity: 0
-  desiredVelocity: 0
-  path: 0
 --- !u!114 &3101666492343592134
 MonoBehaviour:
   m_ObjectHideFlags: 0

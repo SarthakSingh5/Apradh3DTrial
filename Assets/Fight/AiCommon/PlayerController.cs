@@ -63,17 +63,62 @@ public partial class PlayerController : NpcController
         }
     }
 
+    public void ReleaseControlForTakeover()
+    {
+        SetInputEnabled(false);
+
+        if (TryGetComponent(out PlayerInput pi))
+        {
+            pi.enabled = false;
+        }
+
+        if (Instance == this)
+        {
+            Instance = null;
+        }
+
+        enabled = false;
+    }
+
+    private void EnsureCameraReferences()
+    {
+        if (CameraTarget == null)
+        {
+            ThirdPersonCameraTarget targetObj = FindFirstObjectByType<ThirdPersonCameraTarget>();
+            if (targetObj != null) CameraTarget = targetObj.transform;
+        }
+
+        if (CameraFollow == null)
+        {
+            CameraFollow = FindFirstObjectByType<CinemachineThirdPersonFollow>();
+        }
+    }
+
     public void SnapCameraToFacing(float yawDegrees)
     {
+        EnsureCameraReferences();
+
         LookAngle = new Vector2(yawDegrees, 0f);
         totalRecoilAppliedX = 0f;
         totalRecoilAppliedY = 0f;
         currentCameraRoll = 0f;
 
-        if (CameraTarget != null && npc != null)
+        if (CameraTarget == null || npc == null) return;
+
+        Vector3 oldPos = CameraTarget.position;
+        Vector3 newPos = npc.transform.position + CameraOffset;
+
+        CameraTarget.position = newPos;
+        CameraTarget.rotation = Quaternion.Euler(0f, yawDegrees, 0f);
+
+        CinemachineCamera cmCam = CameraFollow != null
+            ? CameraFollow.GetComponent<CinemachineCamera>()
+            : FindFirstObjectByType<CinemachineCamera>();
+
+        if (cmCam != null)
         {
-            CameraTarget.position = npc.transform.position + CameraOffset;
-            CameraTarget.rotation = Quaternion.Euler(0f, yawDegrees, 0f);
+            if (cmCam.Follow == null) cmCam.Follow = CameraTarget;
+            cmCam.OnTargetObjectWarped(CameraTarget, newPos - oldPos);
         }
     }
 

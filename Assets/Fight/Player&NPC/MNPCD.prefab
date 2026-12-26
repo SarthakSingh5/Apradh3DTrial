@@ -11064,7 +11064,6 @@ GameObject:
   - component: {fileID: 2263593656414925272}
   - component: {fileID: 2409333069558003143}
   - component: {fileID: 869751793688683598}
-  - component: {fileID: 3277612511323248211}
   - component: {fileID: 3101666492343592134}
   - component: {fileID: 86909594361688939}
   - component: {fileID: 4238860983069351699}
@@ -11204,21 +11203,6 @@ MonoBehaviour:
   pressureThresholdForCover: 0.8
   isTurnDrivenByLook: 0
   isRelocating: 0
---- !u!114 &3277612511323248211
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 5411689139204240953}
-  m_Enabled: 0
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 49b5fc9e12a8dec438670a3be194812e, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  velocity: 0
-  desiredVelocity: 0
-  path: 0
 --- !u!114 &3101666492343592134
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -11233,15 +11217,18 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   npc: {fileID: 0}
   dog: {fileID: 0}
-  combatAimPosture: 0.85
+  defaultAimPosture: 0.85
   sprintPosture: 0.78
   minAiSprintPostureUnderFire: 0.45
   springStiffness: 95
   springDamping: 14
   shotBounceImpulse: 0.9
   aiFlinchImpulse: 6
+  ambushSnapDuckImpulse: 8.5
   hardStopImpulse: 1.1
-  aiStanceDriftAmount: 0.045
+  stepPlantImpulse: 0.75
+  maxCombatDriftAmount: 0.075
+  weightShiftImpulse: 1.15
   targetPosture: 1
   currentYRotation: 0
   turnSpeed: 0
@@ -11315,6 +11302,11 @@ MonoBehaviour:
   npc: {fileID: 869751793688683598}
   dog: {fileID: 2161493517016458896}
   RagdollRoot: {fileID: 0}
+  disableCollidersWhenAlive: 1
+  maxDepenetrationVelocity: 2
+  maxDeathImpulse: 95
+  minFreezeDelay: 2.5
+  maxFreezeDelay: 8
   RagdollColliders:
   - {fileID: 0}
   - {fileID: 0}
@@ -11387,6 +11379,14 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   team: 1
+  playerTeam: 0
+  showRuntimeHeadIcon: 1
+  showAllyIcon: 0
+  iconHeightOffset: 2.15
+  iconSize: 0.32
+  enemyIconColor: {r: 0.95, g: 0.14, b: 0.14, a: 0.95}
+  allyIconColor: {r: 0.2, g: 0.72, b: 1, a: 0.85}
+  customIconPrefab: {fileID: 0}
 --- !u!114 &4279738563823022333
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -11412,6 +11412,9 @@ MonoBehaviour:
   maxShoulderShrug: 14
   maxShoulderRollForward: 12
   hunchSmoothSpeed: 9
+  maxBreathShoulderLift: 4.2
+  maxAimSidestepLean: 3.8
+  headPostureStabilize: 5.5
   flinchStiffness: 140
   flinchDamping: 15
   pressureFlinchPitch: 14
@@ -12029,8 +12032,17 @@ MonoBehaviour:
   distanceWeight: 1
   angleWeight: 1
   ageWeight: 1
+  currentTargetStickiness: 0.25
+  targetLockDuration: 1.6
+  lockBreakScoreMargin: 1.8
+  directHitThreat: 2.2
+  whizThreat: 0.4
+  whizThreatCap: 1
   calloutRadius: 25
   calloutShareInterval: 0.5
+  allyDownRevengeThreat: 2.2
+  maxAttackersPerTarget: 2
+  dogpilePenaltyPerExtraAttacker: 0.65
 --- !u!114 &6232335320425396301
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -12085,20 +12097,29 @@ MonoBehaviour:
   HidableLayers:
     serializedVersion: 2
     m_Bits: 2048
-  LineOfSightChecker: {fileID: 6129635004016111599}
   MinTargetDistance: 5
   HideSensitivity: -0.6
-  Updatefrequency: 5
+  MaxCoverSearchDistance: 12
+  MaxDryPeeksBeforeLeaving: 2
+  VerifyTopCandidatesWithLinecast: 1
+  CompromisedLeapfrogChanceCalm: 0.45
+  CompromisedLeapfrogChanceHighPressure: 0.65
+  DryPeekLeapfrogChance: 0.4
+  PatienceLeapfrogChance: 0.45
+  OffensiveLeapfrogChance: 0.5
+  MaxLeapfrogsPerVisit: 1
+  AllyCoverSpreadRadius: 4
   PeekOffsetDistance: 1
   TimeBetweenPeeks: 3
   PeekDuration: 3
   BlacklistResetDistance: 4
+  MoveToCoverTimeout: 6
+  PeekMoveTimeout: 2.5
   isPeeking: 0
   failedToFindCover: 0
   VisionBlockingLayers:
     serializedVersion: 2
     m_Bits: 1
-  MaxPeeksBeforeMoving: 3
   FlankCheckInterval: 0.4
   FlankBreakSensitivity: -0.2
   HighCoverCheckHeight: 1.4
